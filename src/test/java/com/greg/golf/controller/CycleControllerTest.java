@@ -1,6 +1,6 @@
 package com.greg.golf.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.greg.golf.controller.dto.CycleDto;
 import com.greg.golf.controller.dto.CycleTournamentDto;
 import com.greg.golf.entity.Cycle;
@@ -89,7 +89,7 @@ class CycleControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final JsonMapper objectMapper = JsonMapper.builder().build();
 
 	@DisplayName("Should add cycle with correct result")
 	@Test

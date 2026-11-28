@@ -9,10 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestOperations;
+import org.springframework.web.client.RestClient;
 
 import com.greg.golf.error.ReCaptchaInvalidException;
-import org.springframework.web.client.RestTemplate;
 
 @Slf4j
 @ConfigurationProperties(prefix = "cors")
@@ -24,25 +23,25 @@ public abstract class AbstractCaptchaService implements ICaptchaService{
     protected final HttpServletRequest request;
     protected final CaptchaSettings captchaSettings;
     protected final ReCaptchaAttemptService reCaptchaAttemptService;
-    protected final RestOperations restTemplate;
+    protected final RestClient restClient;
 
     @Getter
     @Setter
     protected String allowedOrigins;
 
     protected AbstractCaptchaService(HttpServletRequest request, CaptchaSettings captchaSettings,
-    		ReCaptchaAttemptService reCaptchaAttemptService, RestOperations restTemplate) {
+    		ReCaptchaAttemptService reCaptchaAttemptService, RestClient restClient) {
 		super();
 		this.request = request;
 		this.captchaSettings = captchaSettings;
 		this.reCaptchaAttemptService = reCaptchaAttemptService;
-		this.restTemplate = restTemplate;
+    				this.restClient = restClient;
 	}
 
     @SuppressWarnings("unused")
     @Bean
-    public RestTemplate restTemplate() {
-        return new RestTemplate();
+    		    public RestClient restClient() {
+    		        return RestClient.create();
     }
     
     @Override

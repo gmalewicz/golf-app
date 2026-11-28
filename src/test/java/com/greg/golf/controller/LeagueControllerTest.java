@@ -1,6 +1,6 @@
 package com.greg.golf.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.greg.golf.controller.dto.*;
 import com.greg.golf.entity.League;
 import com.greg.golf.entity.LeagueMatch;
@@ -80,7 +80,7 @@ class LeagueControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final JsonMapper objectMapper = JsonMapper.builder().build();
 
 	@DisplayName("Should add league with correct result")
 	@Test
