@@ -34,9 +34,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.greg.golf.entity.Course;
 import com.greg.golf.error.ApiErrorResponse;
 import com.greg.golf.security.JwtAuthenticationEntryPoint;
@@ -92,8 +91,14 @@ class CourseControllerMockTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	private final ObjectMapper objectMapper = JsonMapper.builder()
+	private final JsonMapper objectMapper = JsonMapper.builder()
 			.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+			.build();
+
+	// Jackson 3 mappers are immutable, so NON_EMPTY inclusion needs its own instance
+	private final JsonMapper nonEmptyMapper = JsonMapper.builder()
+			.configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+			.changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(Include.NON_EMPTY))
 			.build();
 
 	@DisplayName("Search for courses with valid input")
@@ -159,10 +164,8 @@ class CourseControllerMockTest {
 
 		String actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-		objectMapper.setDefaultPropertyInclusion(Include.NON_EMPTY);
-
 		assertThat(actualResponseBody)
-				.isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(List.of(courseDto)));
+				.isEqualToIgnoringWhitespace(nonEmptyMapper.writeValueAsString(List.of(courseDto)));
 	}
 
 	@DisplayName("Delete course with valid input")
@@ -213,10 +216,8 @@ class CourseControllerMockTest {
 		
 		String actualResponseBody = mvcResult.getResponse().getContentAsString();
 
-		objectMapper.setDefaultPropertyInclusion(Include.NON_EMPTY);
-
 		assertThat(actualResponseBody)
-				.isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(List.of(courseDto)));
+				.isEqualToIgnoringWhitespace(nonEmptyMapper.writeValueAsString(List.of(courseDto)));
 	}
 	
 	@DisplayName("Move course to history")

@@ -20,9 +20,6 @@ spring:
         provider:
           facebook:
             user-info-uri: https://graph.facebook.com/me?fields=name,first_name,last_name
-  mvc:
-    pathmatch:
-      matching-strategy: ant_path_matcher
   main:
     allow-circular-references: true
   profiles:
