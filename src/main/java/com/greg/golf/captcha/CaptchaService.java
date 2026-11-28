@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestOperations;
+import org.springframework.web.client.RestClient;
 
 import com.greg.golf.error.ReCaptchaInvalidException;
 import com.greg.golf.error.ReCaptchaUnavailableException;
@@ -17,8 +17,8 @@ import com.greg.golf.error.ReCaptchaUnavailableException;
 public class CaptchaService extends AbstractCaptchaService {
 
 	public CaptchaService(HttpServletRequest request, CaptchaSettings captchaSettings,
-						  ReCaptchaAttemptService reCaptchaAttemptService, @Lazy RestOperations restTemplate) {
-		super(request, captchaSettings, reCaptchaAttemptService, restTemplate);
+						  ReCaptchaAttemptService reCaptchaAttemptService, 						  @Lazy RestClient restClient) {
+						  		super(request, captchaSettings, reCaptchaAttemptService, restClient);
 	}
 
 	@Override
@@ -36,7 +36,7 @@ public class CaptchaService extends AbstractCaptchaService {
 
 
 		try {
-			final var googleResponse = restTemplate.getForObject(verifyUri, GoogleResponse.class);
+			final var googleResponse = restClient.get().uri(verifyUri).retrieve().body(GoogleResponse.class);
 
 			if (googleResponse == null) {
 				throw new RestClientException("Google response not available");
