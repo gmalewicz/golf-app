@@ -25,11 +25,19 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.greg.golf.service.events.RoundEvent;
+import com.greg.golf.service.tournament.TeamRoundInput;
+import com.greg.golf.service.tournament.TournamentType;
+import com.greg.golf.service.tournament.TournamentTypeRegistry;
 
 import lombok.RequiredArgsConstructor;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+/**
+ * Type agnostic tournament facade. Operations that depend on the tournament type are delegated to the
+ * {@link com.greg.golf.service.tournament.TournamentTypeHandler} resolved by {@link TournamentTypeRegistry}.
+ * The stroke play rules are implemented by the strokePlay* methods of this class (used by the stroke play handler).
+ */
 @Slf4j
 @Service("tournamentService")
 @RequiredArgsConstructor
@@ -52,6 +60,8 @@ public class TournamentService {
     private final TemplateEngine templateEngine;
     private final PlayerService playerService;
     private final CourseTeeRepository courseTeeRepository;
+    @Lazy
+    private final TournamentTypeRegistry tournamentTypeRegistry;
 
 
     public static final int DEFAULT_PLAYING_MULTIPLIER = 1;
@@ -59,6 +69,7 @@ public class TournamentService {
     public static final int SORT_STB = 2;
     public static final int SORT_STR_NET = 3;
     public static final int SORT_STR = 4;
+    public static final int SORT_TEAM_STR_NET = 5;
 
     @Lazy
     private final TournamentService self;
@@ -92,6 +103,14 @@ public class TournamentService {
     public void deleteTournamentRound(Long tournamentResultId, Integer roundId) {
 
         var tournamentResult = tournamentResultRepository.findById(tournamentResultId).orElseThrow();
+
+        tournamentTypeRegistry.get(tournamentResult.getTournament()).removeRound(tournamentResult, roundId);
+    }
+
+    @Transactional
+    public void strokePlayDeleteTournamentRound(TournamentResult tournamentResult, Integer roundId) {
+
+        var tournamentResultId = tournamentResult.getId();
 
         // then verify if player is allowed to delete result
         // only tournament owner can do it
@@ -147,6 +166,14 @@ public class TournamentService {
 
         // first get the object
         var tournamentResult = tournamentResultRepository.findById(resultId).orElseThrow();
+
+        tournamentTypeRegistry.get(tournamentResult.getTournament()).deleteResult(tournamentResult);
+    }
+
+    @Transactional
+    public void strokePlayDeleteResult(TournamentResult tournamentResult) {
+
+        var resultId = tournamentResult.getId();
         // then verify if player is allowed to delete result
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournamentResult.getTournament().getPlayer().getId(), "Attempt to delete tournament result by unauthorized user");
@@ -173,6 +200,12 @@ public class TournamentService {
 
         var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
 
+        return tournamentTypeRegistry.get(tournament).getResults(tournament);
+    }
+
+    @Transactional
+    public List<TournamentResult> strokePlayFindResults(Tournament tournament) {
+
         // in case if all rounds shall be included return all results sorted by player rounds and stb net
         if (tournament.getBestRounds() == Common.ALL_ROUNDS) {
             return tournamentResultRepository.findByTournamentOrderByPlayedRoundsDescStbNetDesc(tournament);
@@ -191,6 +224,13 @@ public class TournamentService {
 
     @Transactional
     public Tournament addTournament(Tournament tournament) {
+
+        // the type is set on creation only, a missing type means stroke play
+        if (tournament.getType() == null) {
+            tournament.setType(TournamentType.STROKE_PLAY.getCode());
+        }
+        tournament.setTeamsFinalized(false);
+        tournamentTypeRegistry.get(tournament).validateNew(tournament);
 
         // the tournament lasts until 11:00 UTC of the day after its end date
         tournament.setEndDate(tournament.getEndDate().plus(1, ChronoUnit.DAYS).plus(11, ChronoUnit.HOURS));
@@ -218,6 +258,20 @@ public class TournamentService {
     }
 
     @Transactional
+    public TournamentRound addTeamRoundOnBehalf(Long tournamentId, Long teamId, TeamRoundInput input) {
+
+        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        return tournamentTypeRegistry.get(tournament).addTeamRoundOnBehalf(tournament, teamId, input);
+    }
+
+    @Transactional
+    public TournamentRound updateTeamRoundOnBehalf(Long tournamentId, Long teamId, Long roundId, TeamRoundInput input) {
+
+        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        return tournamentTypeRegistry.get(tournament).updateTeamRoundOnBehalf(tournament, teamId, roundId, input);
+    }
+
+    @Transactional
     public List<TournamentRound> addRound(Long tournamentId, Long roundId, Long playerId, boolean updateResults) {
 
         // first find the round in database
@@ -230,7 +284,7 @@ public class TournamentService {
 
         // update tournament result
         if (updateResults) {
-            return self.updateTournamentResult(round, tournament, playerId);
+            return tournamentTypeRegistry.get(tournament).addRound(tournament, round, playerId);
         }
         return new ArrayList<>();
     }
@@ -584,9 +638,16 @@ public class TournamentService {
     @Transactional(readOnly = true)
     public List<Round> getAllPossibleRoundsForTournament(Long tournamentId) {
 
+        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+
+        return tournamentTypeRegistry.get(tournament).getApplicableRounds(tournament);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Round> strokePlayGetApplicableRounds(Tournament tournament) {
+
         var retRounds = new ArrayList<Round>();
 
-        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
         var rounds =  roundService.findByDates(tournament.getStartDate(), tournament.getEndDate());
 
         if (!rounds.isEmpty()) {
@@ -698,6 +759,8 @@ public class TournamentService {
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to close tournament result by unauthorized user");
 
+        tournamentTypeRegistry.get(tournament).beforeClose(tournament);
+
         // set close flag
         tournament.setStatus(Tournament.STATUS_CLOSE);
         tournamentRepository.save(tournament);
@@ -712,6 +775,8 @@ public class TournamentService {
         var tournament = tournamentRepository.findById(tournamentPlayer.getTournamentId()).orElseThrow();
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to add player by unauthorized user");
+
+        tournamentTypeRegistry.get(tournament).beforePlayersChange(tournament);
 
         //check if player exists
         var player = playerRepository.findById(tournamentPlayer.getPlayerId()).orElseThrow();
@@ -738,9 +803,13 @@ public class TournamentService {
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to delete tournament player result by unauthorized user");
 
+        var handler = tournamentTypeRegistry.get(tournament);
+        handler.beforePlayersChange(tournament);
+
         // remove only if tournaments does not have any results
         if (tournamentResultRepository.findByTournament(tournament).isEmpty()) {
             tournamentPlayerRepository.deleteByTournamentId(tournamentId);
+            handler.onPlayersCleared(tournament);
         } else {
             throw new DeleteTournamentPlayerException();
         }
@@ -757,9 +826,13 @@ public class TournamentService {
         var player = new Player();
         player.setId(playerId);
 
+        var handler = tournamentTypeRegistry.get(tournament);
+        handler.beforePlayersChange(tournament);
+
         // remove only if tournaments does not have any results
         if (tournamentResultRepository.findByPlayerAndTournament(player, tournament).isEmpty()) {
             tournamentPlayerRepository.deleteByTournamentIdAndPlayerId(tournamentId, playerId);
+            handler.onPlayerRemoved(tournament, playerId);
         } else {
             throw new DeleteTournamentPlayerException();
         }
@@ -859,13 +932,17 @@ public class TournamentService {
                 // only tournament owner can do it
                 RoleVerification.verifyPlayer(tournament.orElseThrow().getPlayer().getId(), "Attempt to process notifications by unauthorized user");
 
-                List<TournamentResult> sortedResults = sortResults(tournament.orElseThrow(), sort);
+                var handler = tournamentTypeRegistry.get(tournament.orElseThrow());
+                if (!handler.supportedNotificationSorts().contains(sort)) {
+                    throw new IllegalArgumentException("Sort method not supported for the tournament type: " + sort);
+                }
+                List<TournamentResult> sortedResults = handler.sortForNotification(tournament.orElseThrow(), sort);
 
                 var context = new Context();
                 context.setVariable("results", sortedResults);
                 context.setVariable("tournamentName", tournament.orElseThrow().getName());
 
-                String body = templateEngine.process("TournamentResultsTemplate.html", context);
+                String body = templateEngine.process(handler.notificationTemplate(), context);
 
                 try {
                     log.info("Number of notifications for sending: {}", recipients.size());
@@ -879,7 +956,7 @@ public class TournamentService {
         return sentNotifications;
     }
 
-    private List<TournamentResult> sortResults(Tournament tournament, Integer sort) {
+    public List<TournamentResult> sortResults(Tournament tournament, Integer sort) {
 
         List<TournamentResult> sortedResults = switch (sort) {
             case SORT_STB_NET -> tournament.getTournamentResult()

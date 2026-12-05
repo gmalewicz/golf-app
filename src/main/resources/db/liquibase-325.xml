@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+		xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+		xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd">
+
+	<!-- CR-08: tournament type (0 - STROKE_PLAY, 1 - TEXAS_SCRAMBLE), existing tournaments stay STROKE_PLAY -->
+	<changeSet author="GMALEWICZ" id="cr08-325-1">
+		<addColumn tableName="tournament">
+			<column name="type" type="INT" defaultValueNumeric="0">
+				<constraints nullable="false" />
+			</column>
+		</addColumn>
+	</changeSet>
+	<changeSet author="GMALEWICZ" id="cr08-325-2">
+		<addColumn tableName="tournament">
+			<column name="teams_finalized" type="BOOLEAN" defaultValueBoolean="false">
+				<constraints nullable="false" />
+			</column>
+		</addColumn>
+	</changeSet>
+	<changeSet author="GMALEWICZ" id="cr08-325-3">
+		<addColumn tableName="tournament">
+			<column name="team_size_mode" type="INT" />
+		</addColumn>
+	</changeSet>
+
+	<changeSet author="GMALEWICZ" id="cr08-325-4">
+		<createTable tableName="tournament_team">
+			<column autoIncrement="true" name="id" type="BIGINT">
+				<constraints primaryKey="true" primaryKeyName="tournament_teamPK" />
+			</column>
+			<column name="tournament_id" type="BIGINT">
+				<constraints nullable="false" />
+			</column>
+			<column name="team_number" type="INT">
+				<constraints nullable="false" />
+			</column>
+		</createTable>
+		<addForeignKeyConstraint baseColumnNames="tournament_id" baseTableName="tournament_team"
+			constraintName="tournament_team_tournament_id_fky" referencedColumnNames="id" referencedTableName="tournament" />
+		<addUniqueConstraint tableName="tournament_team" columnNames="tournament_id, team_number"
+			constraintName="tournament_team_number_uk" />
+	</changeSet>
+	<changeSet author="GMALEWICZ" id="cr08-325-5">
+		<createTable tableName="tournament_team_player">
+			<column autoIncrement="true" name="id" type="BIGINT">
+				<constraints primaryKey="true" primaryKeyName="tournament_team_playerPK" />
+			</column>
+			<column name="tournament_team_id" type="BIGINT">
+				<constraints nullable="false" />
+			</column>
+			<column name="tournament_id" type="BIGINT">
+				<constraints nullable="false" />
+			</column>
+			<column name="player_id" type="BIGINT">
+				<constraints nullable="false" />
+			</column>
+			<column name="nick" type="VARCHAR(255)" />
+			<column name="player_order" type="INT">
+				<constraints nullable="false" />
+			</column>
+		</createTable>
+		<addForeignKeyConstraint baseColumnNames="tournament_team_id" baseTableName="tournament_team_player"
+			constraintName="tournament_team_player_team_fky" referencedColumnNames="id" referencedTableName="tournament_team"
+			onDelete="CASCADE" />
+		<addUniqueConstraint tableName="tournament_team_player" columnNames="tournament_id, player_id"
+			constraintName="tournament_team_player_uk" />
+	</changeSet>
+
+	<!-- the real column type is INT (liquibase-110.xml), it must not be altered -->
+	<changeSet author="GMALEWICZ" id="cr08-325-6">
+		<dropNotNullConstraint tableName="tournament_result" columnName="player_id" columnDataType="INT" />
+		<rollback>
+			<delete tableName="tournament_result">
+				<where>player_id IS NULL</where>
+			</delete>
+			<addNotNullConstraint tableName="tournament_result" columnName="player_id" columnDataType="INT" />
+		</rollback>
+	</changeSet>
+	<changeSet author="GMALEWICZ" id="cr08-325-7">
+		<addColumn tableName="tournament_result">
+			<column name="team_id" type="BIGINT" />
+		</addColumn>
+		<addForeignKeyConstraint baseColumnNames="team_id" baseTableName="tournament_result"
+			constraintName="tournament_result_team_id_fky" referencedColumnNames="id" referencedTableName="tournament_team" />
+	</changeSet>
+	<!-- PostgreSQL treats NULLs as distinct, so existing stroke play results (team_id IS NULL) do not conflict -->
+	<changeSet author="GMALEWICZ" id="cr08-325-8">
+		<addUniqueConstraint tableName="tournament_result" columnNames="tournament_id, team_id"
+			constraintName="tournament_result_team_uk" />
+	</changeSet>
+</databaseChangeLog>
