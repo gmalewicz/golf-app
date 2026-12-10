@@ -338,6 +338,49 @@ class TexasScrambleTournamentHandlerTest {
 		assertThat(playerRounds.get(2L).getTournamentId()).isNull();
 	}
 
+	@DisplayName("Should keep the existing putts and penalties of the team players when an edit omits them")
+	@Test
+	void updateTeamRoundKeepsPuttsAndPenaltiesTest() {
+
+		var round = texasRound(Collections.nCopies(18, 5));
+		round.getScoreCard().forEach(scoreCard -> {
+			scoreCard.setPats(2);
+			scoreCard.setPenalty(1);
+		});
+		var tee = new CourseTee();
+		tee.setId(50L);
+		tee.setTeeType(Common.TEE_TYPE_18);
+		tee.setSex(false);
+		tee.setSr(113);
+		tee.setCr((float) PAR);
+		round.getCourse().setTees(List.of(tee));
+
+		var team = team(1, 1L, 2L);
+		team.setTournament(tournament);
+		var tournamentRound = handler.addRound(tournament, round, 1L).getFirst();
+		var result = tournamentRound.getTournamentResult();
+		result.setTeam(team);
+		when(tournamentTeamRepository.findById(1L)).thenReturn(Optional.of(team));
+		when(tournamentResultRepository.findByTournamentAndTeam(tournament, team)).thenReturn(Optional.of(result));
+		when(roundService.getWithPlayers(ROUND_ID)).thenReturn(Optional.of(round));
+		when(roundRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+		when(playerRoundRepository.getForPlayerAndRound(anyLong(), anyLong()))
+				.thenAnswer(inv -> Optional.of(playerRounds.get((Long) inv.getArgument(0))));
+		org.mockito.Mockito.doAnswer(inv -> savedRounds.remove(inv.getArgument(0)))
+				.when(tournamentRoundRepository).delete(any());
+
+		var penalties = Collections.nCopies(18, 3);
+		var input = new TeamRoundInput(1L, Collections.nCopies(18, 4), null, penalties, Map.of(1L, 50L, 2L, 50L));
+		handler.updateTeamRoundOnBehalf(tournament, 1L, ROUND_ID, input);
+
+		assertThat(round.getScoreCard()).hasSize(36)
+				.allSatisfy(scoreCard -> {
+					assertEquals(4, scoreCard.getStroke());
+					assertEquals(2, scoreCard.getPats());
+					assertEquals(3, scoreCard.getPenalty());
+				});
+	}
+
 	@DisplayName("Should block players changes and closing according to the finalization")
 	@Test
 	void finalizationRestrictionsTest() {

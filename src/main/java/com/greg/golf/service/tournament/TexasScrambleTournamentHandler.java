@@ -285,7 +285,7 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 			var player = playerRepository.findById(playerId).orElseThrow();
 			players.add(player);
 			round.getPlayer().add(player);
-			round.getScoreCard().addAll(buildScoreCards(round, player, input));
+			round.getScoreCard().addAll(buildScoreCards(round, player, input, Map.of()));
 		}
 		round = roundRepository.save(round);
 
@@ -317,6 +317,12 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		}
 
 		var members = memberIds(team);
+		// putts and penalties of the existing cards are kept for the values missing in the request
+		var previous = round.getScoreCard()
+				.stream()
+				.filter(scoreCard -> members.contains(scoreCard.getPlayer().getId()))
+				.collect(Collectors.groupingBy(scoreCard -> scoreCard.getPlayer().getId(),
+						Collectors.toMap(ScoreCard::getHole, Function.identity(), (first, second) -> first)));
 		round.getScoreCard().removeIf(scoreCard -> members.contains(scoreCard.getPlayer().getId()));
 		for (var playerId : members) {
 			var player = round.getPlayer()
@@ -324,7 +330,7 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 					.filter(p -> p.getId().equals(playerId))
 					.findFirst()
 					.orElseThrow(() -> new RoundNotApplicableForTournamentException("the players of the round do not match the team"));
-			round.getScoreCard().addAll(buildScoreCards(round, player, input));
+			round.getScoreCard().addAll(buildScoreCards(round, player, input, previous.getOrDefault(playerId, Map.of())));
 
 			var tee = tees.get(playerId);
 			var playerRound = roundService.getForPlayerRoundDetails(playerId, roundId);
@@ -512,20 +518,28 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		}
 	}
 
-	private static List<ScoreCard> buildScoreCards(Round round, Player player, TeamRoundInput input) {
+	private static List<ScoreCard> buildScoreCards(Round round, Player player, TeamRoundInput input,
+			Map<Integer, ScoreCard> previous) {
 
 		var scoreCards = new ArrayList<ScoreCard>();
 		for (int hole = 0; hole < TOURNAMENT_HOLES; hole++) {
+			var existing = previous.get(hole + 1);
 			var scoreCard = new ScoreCard();
 			scoreCard.setRound(round);
 			scoreCard.setPlayer(player);
 			scoreCard.setHole(hole + 1);
 			scoreCard.setStroke(input.strokes().get(hole));
-			scoreCard.setPats(input.pats() == null ? 0 : input.pats().get(hole));
-			scoreCard.setPenalty(input.penalties() == null ? 0 : input.penalties().get(hole));
+			scoreCard.setPats(input.pats() == null ? valueOrZero(existing == null ? null : existing.getPats())
+					: input.pats().get(hole));
+			scoreCard.setPenalty(input.penalties() == null ? valueOrZero(existing == null ? null : existing.getPenalty())
+					: input.penalties().get(hole));
 			scoreCards.add(scoreCard);
 		}
 		return scoreCards;
+	}
+
+	private static int valueOrZero(Integer value) {
+		return value == null ? 0 : value;
 	}
 
 	private TournamentTeam findTeam(Tournament tournament, Long teamId) {

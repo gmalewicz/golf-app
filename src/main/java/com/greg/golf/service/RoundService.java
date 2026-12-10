@@ -19,6 +19,7 @@ import com.greg.golf.entity.Player;
 import com.greg.golf.entity.PlayerRound;
 import com.greg.golf.entity.Round;
 import com.greg.golf.entity.ScoreCard;
+import com.greg.golf.entity.helpers.Common;
 import com.greg.golf.error.PlayerAlreadyHasThatRoundException;
 import com.greg.golf.error.ScoreCardUpdateException;
 import com.greg.golf.error.TooManyPlayersException;
@@ -206,6 +207,8 @@ public class RoundService {
 		});
 		round.getScoreCard().addAll(updRound.getScoreCard());
 
+		updateTeammatesScoreCards(round, playerRound, updRound);
+
 		roundRepository.save(round);
 
 		if (updRound.getTeeId() != null) {
@@ -214,6 +217,47 @@ public class RoundService {
 		}
 
 		log.debug("Score card updated");
+	}
+
+	// in Texas Scramble the team shares the result, so it is copied to the score cards of all team mates
+	private void updateTeammatesScoreCards(Round round, PlayerRound requesterRound, Round updRound) {
+
+		if (round.getFormat() == null || round.getFormat() != Common.TEXAS_SCRAMBLE_FORMAT
+				|| requesterRound.getTeam() == null) {
+			return;
+		}
+
+		var teammates = playerRoundRepository.findByRoundIdOrderByPlayerId(round.getId())
+				.orElseGet(List::of)
+				.stream()
+				.filter(pr -> requesterRound.getTeam().equals(pr.getTeam())
+						&& !pr.getPlayerId().equals(requesterRound.getPlayerId()))
+				.map(PlayerRound::getPlayerId)
+				.collect(Collectors.toSet());
+
+		if (teammates.isEmpty()) {
+			return;
+		}
+
+		var teammatesCards = round.getScoreCard()
+				.stream()
+				.filter(sc -> teammates.contains(sc.getPlayer().getId()))
+				.toList();
+		round.getScoreCard().removeAll(teammatesCards);
+
+		teammates.forEach(teammateId -> {
+			var teammate = playerRepository.findById(teammateId).orElseThrow();
+			updRound.getScoreCard().forEach(sc -> {
+				var copy = new ScoreCard();
+				copy.setRound(round);
+				copy.setPlayer(teammate);
+				copy.setHole(sc.getHole());
+				copy.setStroke(sc.getStroke());
+				copy.setPats(sc.getPats());
+				copy.setPenalty(sc.getPenalty());
+				round.getScoreCard().add(copy);
+			});
+		});
 	}
 
 	@Transactional(readOnly = true)
