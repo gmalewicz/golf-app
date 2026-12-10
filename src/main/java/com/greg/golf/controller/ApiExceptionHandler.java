@@ -303,6 +303,51 @@ public class ApiExceptionHandler {
 		return new ResponseEntity<>(response, ex.getStatusCode());
 	}
 
+	@ResponseStatus(HttpStatus.CONFLICT)
+	@ExceptionHandler(TeamsFinalizedException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(TeamsFinalizedException ex) {
+
+		String message = getLocalizedMessage("error-32", null);
+		var response = new ApiErrorResponse("32", message);
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ResponseStatus(HttpStatus.CONFLICT)
+	@ExceptionHandler(TeamsNotFinalizedException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(TeamsNotFinalizedException ex) {
+
+		String message = getLocalizedMessage("error-33", null);
+		var response = new ApiErrorResponse("33", message);
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(InvalidTeamsException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(InvalidTeamsException ex) {
+
+		String message = getLocalizedMessage("error-34", new Object[]{ex.getMessage()});
+		var response = new ApiErrorResponse("34", message);
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(TournamentTypeNotSupportedException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(TournamentTypeNotSupportedException ex) {
+
+		String message = getLocalizedMessage("error-35", null);
+		var response = new ApiErrorResponse("35", message);
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(RoundNotApplicableForTournamentException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(RoundNotApplicableForTournamentException ex) {
+
+		String message = getLocalizedMessage("error-36", new Object[]{ex.getMessage()});
+		var response = new ApiErrorResponse("36", message);
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
 	private String getLocalizedMessage(String translationKey, Object[] args)
 	{
 		Locale locale = LocaleContextHolder.getLocale();

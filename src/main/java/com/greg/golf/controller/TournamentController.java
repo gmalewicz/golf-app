@@ -13,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.greg.golf.service.TournamentService;
+import com.greg.golf.service.tournament.TeamRoundInput;
+import com.greg.golf.service.tournament.TournamentTeamService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,10 +26,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class TournamentController extends BaseController {
 
 	private final TournamentService tournamentService;
+	private final TournamentTeamService tournamentTeamService;
 
-	public TournamentController(ModelMapper modelMapper, TournamentService tournamentService) {
+	public TournamentController(ModelMapper modelMapper, TournamentService tournamentService,
+			TournamentTeamService tournamentTeamService) {
 		super(modelMapper);
 		this.tournamentService = tournamentService;
+		this.tournamentTeamService = tournamentTeamService;
 	}
 
 	@Tag(name = "Tournament API")
@@ -273,11 +278,11 @@ public class TournamentController extends BaseController {
 			@Positive
 			@Valid
 			@PathVariable("tournamentId") Long tournamentId,
-			@Parameter(description = "sorting method", example = "1", required = true)
+			@Parameter(description = "sorting method: 1 - stb net, 2 - stb, 3 - strokes net, 4 - strokes (stroke play); 5 - team strokes net (Texas Scramble)", example = "1", required = true)
 			@NotNull
 			@Valid
 			@Min(1)
-			@Max(4)
+			@Max(5)
 			@PathVariable("sort") Integer sort) {
 
         log.info("trying to send notifications for tournament: {} and sort method: {}", tournamentId, sort);
@@ -309,5 +314,108 @@ public class TournamentController extends BaseController {
 
 		tournamentService.removeNotification(tournamentId);
 		return HttpStatus.OK;
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Return teams of a team tournament (Texas Scramble). Draft teams are returned to the tournament owner only")
+	@GetMapping(value = "/rest/Tournament/Teams/{tournamentId}")
+	public TournamentTeamsDto getTeams(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId) {
+
+		log.info("Requested teams for tournament {}", tournamentId);
+		var teams = tournamentTeamService.getTeams(tournamentId);
+		var teamsDto = new TournamentTeamsDto();
+		teamsDto.setFinalized(teams.finalized());
+		teamsDto.setTeamSizeMode(teams.teamSizeMode());
+		teamsDto.setTeams(mapList(teams.teams(), TournamentTeamDto.class));
+		return teamsDto;
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Save (replace) the draft teams of a team tournament")
+	@PutMapping(value = "/rest/Tournament/Teams/{tournamentId}")
+	public HttpStatus saveTeams(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId,
+			@Parameter(description = "Teams", required = true) @RequestBody List<@Valid TournamentTeamDto> teams) {
+
+		log.info("trying to save teams for tournament {}", tournamentId);
+		tournamentTeamService.saveTeams(tournamentId, teams.stream().map(TournamentController::toTeam).toList());
+		return HttpStatus.OK;
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Finalize the teams of a team tournament. It cannot be undone")
+	@PostMapping(value = "/rest/Tournament/Teams/{tournamentId}/Finalize")
+	public HttpStatus finalizeTeams(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId) {
+
+		log.info("trying to finalize teams for tournament {}", tournamentId);
+		tournamentTeamService.finalizeTeams(tournamentId);
+		return HttpStatus.OK;
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Delete the draft teams of a team tournament")
+	@DeleteMapping(value = "/rest/Tournament/Teams/{tournamentId}")
+	public HttpStatus deleteTeams(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId) {
+
+		log.info("trying to delete teams for tournament {}", tournamentId);
+		tournamentTeamService.deleteTeams(tournamentId);
+		return HttpStatus.OK;
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Adds a team round on behalf of the team to a team tournament (Texas Scramble)")
+	@PostMapping(value = "/rest/TournamentRoundOnBehalf/Team/{tournamentId}/{teamId}")
+	public TournamentRound addTeamRoundOnBehalf(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId,
+			@Parameter(description = "Team id", example = "1", required = true)
+			@PathVariable("teamId") @NotNull @Positive Long teamId,
+			@Parameter(description = "Team round", required = true) @RequestBody @Valid TeamRoundDto teamRoundDto) {
+
+		log.info("trying to add team round on behalf to tournament: {} and team: {}", tournamentId, teamId);
+		return tournamentService.addTeamRoundOnBehalf(tournamentId, teamId, toTeamRoundInput(teamRoundDto));
+	}
+
+	@Tag(name = "Tournament API")
+	@Operation(summary = "Updates a team round of a team tournament (Texas Scramble) and recalculates the team result")
+	@PutMapping(value = "/rest/TournamentRoundOnBehalf/Team/{tournamentId}/{teamId}/{roundId}")
+	public TournamentRound updateTeamRoundOnBehalf(
+			@Parameter(description = "Tournament id", example = "1", required = true)
+			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId,
+			@Parameter(description = "Team id", example = "1", required = true)
+			@PathVariable("teamId") @NotNull @Positive Long teamId,
+			@Parameter(description = "Round id", example = "1", required = true)
+			@PathVariable("roundId") @NotNull @Positive Long roundId,
+			@Parameter(description = "Team round", required = true) @RequestBody @Valid TeamRoundDto teamRoundDto) {
+
+		log.info("trying to update team round {} on behalf for tournament: {} and team: {}", roundId, tournamentId, teamId);
+		return tournamentService.updateTeamRoundOnBehalf(tournamentId, teamId, roundId, toTeamRoundInput(teamRoundDto));
+	}
+
+	private static TournamentTeam toTeam(TournamentTeamDto teamDto) {
+
+		var team = new TournamentTeam();
+		team.setTeamNumber(teamDto.getTeamNumber());
+		teamDto.getPlayers().forEach(playerDto -> {
+			var teamPlayer = new TournamentTeamPlayer();
+			teamPlayer.setPlayerId(playerDto.getPlayerId());
+			team.getPlayers().add(teamPlayer);
+		});
+		return team;
+	}
+
+	private static TeamRoundInput toTeamRoundInput(TeamRoundDto teamRoundDto) {
+
+		var playerTees = new java.util.LinkedHashMap<Long, Long>();
+		teamRoundDto.getPlayerTees().forEach(playerTee -> playerTees.put(playerTee.getPlayerId(), playerTee.getTeeId()));
+		return new TeamRoundInput(teamRoundDto.getCourseId(), teamRoundDto.getStrokes(), teamRoundDto.getPats(),
+				teamRoundDto.getPenalties(), playerTees);
 	}
 }

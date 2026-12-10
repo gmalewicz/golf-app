@@ -55,6 +55,19 @@ public class TournamentDto {
 	@Schema(description = "Max Playing handicap", example = "36", accessMode = READ_WRITE, minimum = "0", maximum = "54")
 	private Integer maxPlayHcp;
 
+	@Min(0)
+	@Max(1)
+	@Schema(description = "Tournament type: 0 - stroke play (default), 1 - Texas Scramble. Set on creation only", example = "0", accessMode = READ_WRITE)
+	private Integer type;
+
+	@Min(1)
+	@Max(3)
+	@Schema(description = "Texas Scramble team size mode: 1 - 2 players, 2 - 3 players, 3 - mixed. Set on creation only", example = "1", accessMode = READ_WRITE)
+	private Integer teamSizeMode;
+
+	@Schema(description = "Texas Scramble teams have been finalized", example = "false", accessMode = READ_ONLY)
+	private Boolean teamsFinalized;
+
 	@Schema(description = "Player HCP can be updated between rounds", example = "false", accessMode = READ_WRITE)
 	private Boolean canUpdateHcp;
 }

@@ -411,6 +411,81 @@ class RoundServiceTest {
 		Assertions.assertEquals(6, round.getScoreCard().getFirst().getStroke().intValue());
 	}
 
+	@DisplayName("Update of Texas Scramble scorecard is propagated to team mates only")
+	@Transactional
+	@Test
+	void texasScrambleScoreCardUpdateTest(@Autowired RoundRepository roundRepository,
+			@Autowired PlayerRepository playerRepository, @Autowired PlayerRoundRepository playerRoundRepository) {
+
+		var requester = playerRepository.findById(1L).orElseThrow();
+		var teammate = newPlayer(playerRepository, "texasMate");
+		var otherTeamPlayer = newPlayer(playerRepository, "texasOther");
+
+		var existing = roundRepository.findById(roundId).orElseThrow();
+		var round = new Round();
+		round.setCourse(existing.getCourse());
+		round.setFormat(Common.TEXAS_SCRAMBLE_FORMAT);
+		round.setRoundDate(existing.getRoundDate().plusSeconds(3600));
+		round.setPlayer(new TreeSet<>(List.of(requester, teammate, otherTeamPlayer)));
+		round.setScoreCard(new ArrayList<>());
+		for (var player : List.of(requester, teammate, otherTeamPlayer)) {
+			round.getScoreCard().add(scoreCard(round, player, 1, 5));
+		}
+		round = roundRepository.save(round);
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, teammate.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 2, otherTeamPlayer.getId(), round.getId());
+
+		var updRound = new Round();
+		updRound.setId(round.getId());
+		updRound.setPlayer(new TreeSet<>(List.of(requester)));
+		updRound.setFormat(Common.TEXAS_SCRAMBLE_FORMAT);
+		updRound.setScoreCard(new ArrayList<>(List.of(scoreCard(updRound, requester, 1, 3))));
+
+		UserDetails userDetails = new User(requester.getId().toString(), requester.getPassword(), new ArrayList<SimpleGrantedAuthority>());
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()));
+
+		roundService.updateScoreCard(updRound);
+
+		var cards = roundRepository.findById(round.getId()).orElseThrow().getScoreCard();
+		Assertions.assertEquals(3, cards.size());
+		Assertions.assertEquals(3, strokeOf(cards, requester));
+		Assertions.assertEquals(3, strokeOf(cards, teammate));
+		Assertions.assertEquals(5, strokeOf(cards, otherTeamPlayer));
+	}
+
+	private static Player newPlayer(PlayerRepository playerRepository, String nick) {
+
+		var player = new Player();
+		player.setNick(nick);
+		player.setPassword("test");
+		player.setSex(true);
+		player.setWhs(30.1f);
+		player.setRole(0);
+		player.setModified(false);
+		player.setType(Common.TYPE_PLAYER_LOCAL);
+		return playerRepository.save(player);
+	}
+
+	private static ScoreCard scoreCard(Round round, Player player, int hole, int stroke) {
+
+		var scoreCard = new ScoreCard();
+		scoreCard.setHole(hole);
+		scoreCard.setPats(0);
+		scoreCard.setPenalty(0);
+		scoreCard.setPlayer(player);
+		scoreCard.setRound(round);
+		scoreCard.setStroke(stroke);
+		return scoreCard;
+	}
+
+	private static int strokeOf(List<ScoreCard> cards, Player player) {
+
+		return cards.stream().filter(sc -> sc.getPlayer().getId().equals(player.getId())).findFirst().orElseThrow()
+				.getStroke();
+	}
+
 	@DisplayName("Try to update scorecard with more than 1 player")
 	@Transactional
 	@Test

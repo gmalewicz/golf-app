@@ -10,6 +10,8 @@ import com.greg.golf.repository.TournamentResultRepository;
 import com.greg.golf.repository.TournamentRoundRepository;
 import com.greg.golf.repository.PlayerRoundRepository;
 import com.greg.golf.service.helpers.RoleVerification;
+import com.greg.golf.service.tournament.StrokePlayTournamentHandler;
+import com.greg.golf.service.tournament.TournamentTypeRegistry;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,9 @@ class TournamentServiceDeleteTournamentRoundTest {
 
         // Set the self reference for the service (to mock self calls)
         ReflectionTestUtils.setField(tournamentService, "self", self);
+        // stroke play tournaments are routed through the type registry to the stroke play rules of the service
+        ReflectionTestUtils.setField(tournamentService, "tournamentTypeRegistry",
+                new TournamentTypeRegistry(List.of(new StrokePlayTournamentHandler(tournamentService))));
 
         // Setup tournament and tournamentResult mocks
         var player = new Player();
