@@ -289,10 +289,23 @@ class TexasScrambleTournamentHandlerTest {
 		assertThrows(RoundNotApplicableForTournamentException.class, () -> handler.addRound(tournament, outside, 1L));
 
 		var partial = round(ROUND_ID, Common.TEXAS_SCRAMBLE_FORMAT, START.plusSeconds(60), 1L, 3L);
-		when(playerRoundRepository.findByRoundIdOrderByPlayerId(ROUND_ID)).thenReturn(Optional.of(List.of(
-				playerRound(1L, ROUND_ID, 1), playerRound(3L, ROUND_ID, 1))));
+		when(playerRoundRepository.findByRoundIdForUpdate(ROUND_ID)).thenReturn(List.of(
+				playerRound(1L, ROUND_ID, 1), playerRound(3L, ROUND_ID, 1)));
 		assertThrows(RoundNotApplicableForTournamentException.class, () -> handler.addRound(tournament, partial, 1L));
 		assertThrows(RoundNotApplicableForTournamentException.class, () -> handler.addRound(tournament, partial, null));
+	}
+
+	@DisplayName("Should reject a round whose team players have different strokes")
+	@Test
+	void differentTeamStrokesTest() {
+
+		var round = texasRound(Collections.nCopies(18, 5));
+		round.getScoreCard().stream()
+				.filter(scoreCard -> scoreCard.getPlayer().getId().equals(2L) && scoreCard.getHole() == 1)
+				.forEach(scoreCard -> scoreCard.setStroke(7));
+
+		assertThrows(RoundNotApplicableForTournamentException.class, () -> handler.addRound(tournament, round, 1L));
+		verify(tournamentRoundRepository, never()).save(any());
 	}
 
 	@DisplayName("Should reject a round already added to a tournament")
@@ -381,6 +394,31 @@ class TexasScrambleTournamentHandlerTest {
 				});
 	}
 
+	@DisplayName("Should reject a team round on behalf when the tournament does not last now")
+	@Test
+	void addTeamRoundOnBehalfOutsideTournamentDatesTest() {
+
+		var course = new Course();
+		var tee = new CourseTee();
+		tee.setId(50L);
+		tee.setTeeType(Common.TEE_TYPE_18);
+		tee.setSex(false);
+		course.setTees(List.of(tee));
+
+		var team = team(1, 1L, 2L);
+		team.setTournament(tournament);
+		tournament.setStartDate(Instant.parse("2020-06-01T00:00:00Z"));
+		tournament.setEndDate(Instant.parse("2020-06-30T00:00:00Z"));
+		when(tournamentTeamRepository.findById(1L)).thenReturn(Optional.of(team));
+		when(courseService.getCourse(1L)).thenReturn(Optional.of(course));
+
+		var input = new TeamRoundInput(1L, Collections.nCopies(18, 4), null, null, Map.of(1L, 50L, 2L, 50L));
+
+		assertThrows(RoundNotApplicableForTournamentException.class,
+				() -> handler.addTeamRoundOnBehalf(tournament, 1L, input));
+		verify(roundRepository, never()).save(any());
+	}
+
 	@DisplayName("Should block players changes and closing according to the finalization")
 	@Test
 	void finalizationRestrictionsTest() {
@@ -445,6 +483,7 @@ class TexasScrambleTournamentHandlerTest {
 		playerRounds.put(1L, pr1);
 		playerRounds.put(2L, pr2);
 		lenient().when(playerRoundRepository.findByRoundIdOrderByPlayerId(ROUND_ID)).thenReturn(Optional.of(List.of(pr1, pr2)));
+		lenient().when(playerRoundRepository.findByRoundIdForUpdate(ROUND_ID)).thenReturn(List.of(pr1, pr2));
 		return round;
 	}
 

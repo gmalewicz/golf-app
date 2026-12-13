@@ -72,6 +72,9 @@
 	<changeSet author="GMALEWICZ" id="cr08-325-6">
 		<dropNotNullConstraint tableName="tournament_result" columnName="player_id" columnDataType="INT" />
 		<rollback>
+			<delete tableName="tournament_round">
+				<where>tournament_result_id IN (SELECT id FROM tournament_result WHERE player_id IS NULL)</where>
+			</delete>
 			<delete tableName="tournament_result">
 				<where>player_id IS NULL</where>
 			</delete>

@@ -3,6 +3,7 @@ package com.greg.golf.service;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -227,17 +228,29 @@ public class RoundService {
 			return;
 		}
 
-		var teammates = playerRoundRepository.findByRoundIdOrderByPlayerId(round.getId())
+		var teammateRounds = playerRoundRepository.findByRoundIdOrderByPlayerId(round.getId())
 				.orElseGet(List::of)
 				.stream()
 				.filter(pr -> requesterRound.getTeam().equals(pr.getTeam())
 						&& !pr.getPlayerId().equals(requesterRound.getPlayerId()))
-				.map(PlayerRound::getPlayerId)
-				.collect(Collectors.toSet());
+				.toList();
 
-		if (teammates.isEmpty()) {
+		if (teammateRounds.isEmpty()) {
 			return;
 		}
+
+		// every tournament affected by the change must be edited by its owner, as for the requester's card
+		teammateRounds.stream()
+				.map(PlayerRound::getTournamentId)
+				.filter(Objects::nonNull)
+				.distinct()
+				.forEach(tournamentId -> {
+					var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+					RoleVerification.verifyPlayer(tournament.getPlayer().getId(),
+							"Attempt to update tournament score card by unauthorized user");
+				});
+
+		var teammates = teammateRounds.stream().map(PlayerRound::getPlayerId).collect(Collectors.toSet());
 
 		var teammatesCards = round.getScoreCard()
 				.stream()

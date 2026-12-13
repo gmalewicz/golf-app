@@ -338,7 +338,7 @@ public class TournamentController extends BaseController {
 	public HttpStatus saveTeams(
 			@Parameter(description = "Tournament id", example = "1", required = true)
 			@PathVariable("tournamentId") @NotNull @Positive Long tournamentId,
-			@Parameter(description = "Teams", required = true) @RequestBody List<@Valid TournamentTeamDto> teams) {
+			@Parameter(description = "Teams", required = true) @RequestBody List<@NotNull @Valid TournamentTeamDto> teams) {
 
 		log.info("trying to save teams for tournament {}", tournamentId);
 		tournamentTeamService.saveTeams(tournamentId, teams.stream().map(TournamentController::toTeam).toList());

@@ -3,7 +3,10 @@ package com.greg.golf.repository;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -35,6 +38,11 @@ public interface PlayerRoundRepository extends JpaRepository<PlayerRound, Long> 
 	
 	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
 	Optional<List<PlayerRound>> findByRoundIdOrderByPlayerId(Long roundId);
+
+	// locks the player rounds until the end of the transaction, so concurrent requests are processed one by one
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT pr FROM PlayerRound pr WHERE pr.roundId = :roundId ORDER BY pr.playerId")
+	List<PlayerRound> findByRoundIdForUpdate(@Param("roundId") Long roundId);
 
 	@Transactional(propagation = Propagation.REQUIRED)
 	@Modifying

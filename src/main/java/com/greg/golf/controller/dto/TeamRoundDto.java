@@ -30,5 +30,5 @@ public class TeamRoundDto {
 
 	@NotNull
 	@Schema(description = "Tee of each team player")
-	private List<@Valid TeamRoundPlayerTeeDto> playerTees;
+	private List<@NotNull @Valid TeamRoundPlayerTeeDto> playerTees;
 }

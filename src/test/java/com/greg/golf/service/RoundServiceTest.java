@@ -32,6 +32,7 @@ import com.greg.golf.entity.Tournament;
 import com.greg.golf.error.PlayerAlreadyHasThatRoundException;
 import com.greg.golf.error.ScoreCardUpdateException;
 import com.greg.golf.error.TooManyPlayersException;
+import com.greg.golf.error.UnauthorizedException;
 import com.greg.golf.repository.PlayerRepository;
 import com.greg.golf.repository.PlayerRoundRepository;
 import com.greg.golf.repository.RoundRepository;
@@ -453,6 +454,59 @@ class RoundServiceTest {
 		Assertions.assertEquals(3, strokeOf(cards, requester));
 		Assertions.assertEquals(3, strokeOf(cards, teammate));
 		Assertions.assertEquals(5, strokeOf(cards, otherTeamPlayer));
+	}
+
+	@DisplayName("Update of Texas Scramble scorecard is rejected when a team mate's tournament is owned by someone else")
+	@Transactional
+	@Test
+	void texasScrambleScoreCardUpdateTeammateTournamentTest(@Autowired RoundRepository roundRepository,
+			@Autowired PlayerRepository playerRepository, @Autowired PlayerRoundRepository playerRoundRepository,
+			@Autowired TournamentRepository tournamentRepository) {
+
+		var requester = playerRepository.findById(1L).orElseThrow();
+		var teammate = newPlayer(playerRepository, "texasMate");
+		var owner = newPlayer(playerRepository, "texasOwner");
+
+		var existing = roundRepository.findById(roundId).orElseThrow();
+		var round = new Round();
+		round.setCourse(existing.getCourse());
+		round.setFormat(Common.TEXAS_SCRAMBLE_FORMAT);
+		round.setRoundDate(existing.getRoundDate().plusSeconds(3600));
+		round.setPlayer(new TreeSet<>(List.of(requester, teammate)));
+		round.setScoreCard(new ArrayList<>());
+		for (var player : List.of(requester, teammate)) {
+			round.getScoreCard().add(scoreCard(round, player, 1, 5));
+		}
+		round = roundRepository.save(round);
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, teammate.getId(), round.getId());
+
+		var tournament = new Tournament();
+		tournament.setEndDate(round.getRoundDate());
+		tournament.setStartDate(round.getRoundDate());
+		tournament.setName("Test tournament");
+		tournament.setPlayer(owner);
+		tournament.setBestRounds(0);
+		tournament.setStatus(Tournament.STATUS_OPEN);
+		tournament.setPlayHcpMultiplayer(1F);
+		tournament.setMaxPlayHcp(54);
+		tournament.setCanUpdateHcp(true);
+		tournament = tournamentRepository.save(tournament);
+		var teammateRound = playerRoundRepository.getForPlayerAndRound(teammate.getId(), round.getId()).orElseThrow();
+		teammateRound.setTournamentId(tournament.getId());
+		playerRoundRepository.save(teammateRound);
+
+		var updRound = new Round();
+		updRound.setId(round.getId());
+		updRound.setPlayer(new TreeSet<>(List.of(requester)));
+		updRound.setFormat(Common.TEXAS_SCRAMBLE_FORMAT);
+		updRound.setScoreCard(new ArrayList<>(List.of(scoreCard(updRound, requester, 1, 3))));
+
+		UserDetails userDetails = new User(requester.getId().toString(), requester.getPassword(), new ArrayList<SimpleGrantedAuthority>());
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()));
+
+		Assertions.assertThrows(UnauthorizedException.class, () -> roundService.updateScoreCard(updRound));
 	}
 
 	private static Player newPlayer(PlayerRepository playerRepository, String nick) {

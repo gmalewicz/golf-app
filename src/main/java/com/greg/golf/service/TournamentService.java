@@ -225,6 +225,11 @@ public class TournamentService {
     @Transactional
     public Tournament addTournament(Tournament tournament) {
 
+        // an existing tournament must not be overwritten by a create request
+        if (tournament.getId() != null) {
+            throw new IllegalArgumentException("A new tournament must not have an identifier");
+        }
+
         // the type is set on creation only, a missing type means stroke play
         if (tournament.getType() == null) {
             tournament.setType(TournamentType.STROKE_PLAY.getCode());
@@ -772,7 +777,7 @@ public class TournamentService {
     @Transactional
     public void addPlayer(TournamentPlayer tournamentPlayer) throws DuplicatePlayerInTournamentException {
 
-        var tournament = tournamentRepository.findById(tournamentPlayer.getTournamentId()).orElseThrow();
+        var tournament = tournamentRepository.findByIdForUpdate(tournamentPlayer.getTournamentId()).orElseThrow();
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to add player by unauthorized user");
 
@@ -798,7 +803,7 @@ public class TournamentService {
     @Transactional
     public void deletePlayers(Long tournamentId) {
 
-        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        var tournament = tournamentRepository.findByIdForUpdate(tournamentId).orElseThrow();
 
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to delete tournament player result by unauthorized user");
@@ -818,7 +823,7 @@ public class TournamentService {
     @Transactional
     public void deletePlayer(Long tournamentId, long playerId) {
 
-        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        var tournament = tournamentRepository.findByIdForUpdate(tournamentId).orElseThrow();
 
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to delete tournament player result by unauthorized user");

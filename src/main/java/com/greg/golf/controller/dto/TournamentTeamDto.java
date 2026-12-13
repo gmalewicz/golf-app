@@ -20,6 +20,7 @@ public class TournamentTeamDto {
 	@Schema(description = "Team number", example = "1")
 	private Integer teamNumber;
 
+	@NotNull
 	@Schema(description = "Team players in the order of the team")
-	private List<@Valid TournamentTeamPlayerDto> players = new ArrayList<>();
+	private List<@NotNull @Valid TournamentTeamPlayerDto> players = new ArrayList<>();
 }

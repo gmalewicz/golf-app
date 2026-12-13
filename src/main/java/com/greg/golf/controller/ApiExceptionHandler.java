@@ -325,7 +325,7 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(InvalidTeamsException.class)
 	public ResponseEntity<ApiErrorResponse> handleApiException(InvalidTeamsException ex) {
 
-		String message = getLocalizedMessage("error-34", new Object[]{ex.getMessage()});
+		String message = getLocalizedMessage("error-34", null);
 		var response = new ApiErrorResponse("34", message);
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
@@ -343,7 +343,7 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(RoundNotApplicableForTournamentException.class)
 	public ResponseEntity<ApiErrorResponse> handleApiException(RoundNotApplicableForTournamentException ex) {
 
-		String message = getLocalizedMessage("error-36", new Object[]{ex.getMessage()});
+		String message = getLocalizedMessage("error-36", null);
 		var response = new ApiErrorResponse("36", message);
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}

@@ -264,6 +264,21 @@ class TournamentServiceTest {
 		Assertions.assertNotNull(tournament.getId());
 	}
 
+	@DisplayName("Should reject adding a tournament with an identifier")
+	@Transactional
+	@Test
+	void addTournamentWithIdentifierTest(@Autowired PlayerService playerService) {
+
+		var tournament = new Tournament();
+		tournament.setId(1L);
+		tournament.setEndDate(Instant.ofEpochMilli(1));
+		tournament.setStartDate(Instant.ofEpochMilli(1));
+		tournament.setName("Test Cup2");
+		tournament.setPlayer(playerService.getPlayer(1L).orElseThrow());
+
+		Assertions.assertThrows(IllegalArgumentException.class, () -> tournamentService.addTournament(tournament));
+	}
+
 	@DisplayName("Calculate corrected strokes")
 	@Transactional
 	@Test

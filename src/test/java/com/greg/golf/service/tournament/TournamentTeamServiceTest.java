@@ -74,6 +74,7 @@ class TournamentTeamServiceTest {
 		tournament.setTeamSizeMode(TeamSizeMode.TWO.getCode());
 
 		lenient().when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament));
+		lenient().when(tournamentRepository.findByIdForUpdate(TOURNAMENT_ID)).thenReturn(Optional.of(tournament));
 		lenient().when(tournamentTypeRegistry.get(tournament)).thenReturn(handler);
 		lenient().when(handler.supportsTeams()).thenReturn(true);
 		lenient().when(handler.allowedTeamSizes(tournament)).thenReturn(Set.of(2));

@@ -166,19 +166,24 @@ public class TournamentTeamService {
 
 	private Tournament getTeamTournament(Long tournamentId) {
 
-		var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
-		if (!tournamentTypeRegistry.get(tournament).supportsTeams()) {
-			throw new TournamentTypeNotSupportedException();
+		return verifyTeamSupport(tournamentRepository.findById(tournamentId).orElseThrow());
+	}
+
+	// the tournament is locked, so the finalization check below is not outdated when the changes are applied
+	private Tournament getDraftTournament(Long tournamentId, String errorTxt) {
+
+		var tournament = verifyTeamSupport(tournamentRepository.findByIdForUpdate(tournamentId).orElseThrow());
+		RoleVerification.verifyPlayer(tournament.getPlayer().getId(), errorTxt);
+		if (Boolean.TRUE.equals(tournament.getTeamsFinalized())) {
+			throw new TeamsFinalizedException();
 		}
 		return tournament;
 	}
 
-	private Tournament getDraftTournament(Long tournamentId, String errorTxt) {
+	private Tournament verifyTeamSupport(Tournament tournament) {
 
-		var tournament = getTeamTournament(tournamentId);
-		RoleVerification.verifyPlayer(tournament.getPlayer().getId(), errorTxt);
-		if (Boolean.TRUE.equals(tournament.getTeamsFinalized())) {
-			throw new TeamsFinalizedException();
+		if (!tournamentTypeRegistry.get(tournament).supportsTeams()) {
+			throw new TournamentTypeNotSupportedException();
 		}
 		return tournament;
 	}

@@ -418,6 +418,20 @@ class TournamentControllerTest {
 				&& teams.getFirst().getPlayers().getFirst().getPlayerId() == 1L));
 	}
 
+	@DisplayName("Should reject saving teams with null players")
+	@Test
+	void saveTeamsWithNullPlayersTest() throws Exception {
+
+		mockMvc.perform(put("/rest/Tournament/Teams/1").contentType("application/json")
+				.content("[{\"teamNumber\":1,\"players\":null}]")).andExpect(status().isBadRequest());
+		mockMvc.perform(put("/rest/Tournament/Teams/1").contentType("application/json")
+				.content("[{\"teamNumber\":1,\"players\":[null]}]")).andExpect(status().isBadRequest());
+		mockMvc.perform(put("/rest/Tournament/Teams/1").contentType("application/json")
+				.content("[null]")).andExpect(status().isBadRequest());
+
+		verify(tournamentTeamService, never()).saveTeams(any(), any());
+	}
+
 	@DisplayName("Should reject saving teams when they are finalized")
 	@Test
 	void saveTeamsWhenFinalizedTest() throws Exception {
@@ -446,7 +460,7 @@ class TournamentControllerTest {
 				.andExpect(status().isBadRequest()).andReturn();
 
 		assertThat(mvcResult.getResponse().getContentAsString())
-				.isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(new ApiErrorResponse("34", "Invalid teams: no team has been defined")));
+				.isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(new ApiErrorResponse("34", "Invalid teams")));
 	}
 
 	@DisplayName("Should delete teams")
@@ -517,7 +531,7 @@ class TournamentControllerTest {
 
 		assertThat(mvcResult.getResponse().getContentAsString())
 				.isEqualToIgnoringWhitespace(objectMapper.writeValueAsString(new ApiErrorResponse("36",
-						"The round cannot be added to the tournament: the round is not a Texas Scramble round")));
+						"The round cannot be added to the tournament")));
 	}
 
 	@DisplayName("Should reject closing when the teams are not finalized")

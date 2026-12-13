@@ -157,7 +157,7 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		}
 
 		var teams = tournamentTeamRepository.findByTournamentIdOrderByTeamNumberAsc(tournament.getId());
-		var groups = roundGroups(round.getId());
+		var groups = groupByTeam(playerRoundRepository.findByRoundIdForUpdate(round.getId()));
 
 		List<TournamentTeam> teamsToAdd;
 		if (subjectId != null) {
@@ -273,10 +273,15 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		var course = courseService.getCourse(input.courseId()).orElseThrow();
 		var tees = verifyInput(tournament, team, course, input);
 
+		var roundDate = Instant.now();
+		if (roundDate.isBefore(tournament.getStartDate()) || roundDate.isAfter(tournament.getEndDate())) {
+			throw new RoundNotApplicableForTournamentException("the round date is outside the tournament dates");
+		}
+
 		var round = new Round();
 		round.setCourse(course);
 		round.setFormat(Common.TEXAS_SCRAMBLE_FORMAT);
-		round.setRoundDate(Instant.now());
+		round.setRoundDate(roundDate);
 		round.setPlayer(new TreeSet<>());
 		round.setScoreCard(new ArrayList<>());
 
@@ -552,8 +557,12 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 	/** Player rounds of the round grouped by the team number. */
 	private Map<Integer, List<PlayerRound>> roundGroups(Long roundId) {
 
-		return playerRoundRepository.findByRoundIdOrderByPlayerId(roundId)
-				.orElseGet(List::of)
+		return groupByTeam(playerRoundRepository.findByRoundIdOrderByPlayerId(roundId).orElseGet(List::of));
+	}
+
+	private static Map<Integer, List<PlayerRound>> groupByTeam(List<PlayerRound> playerRounds) {
+
+		return playerRounds
 				.stream()
 				.collect(Collectors.groupingBy(pr -> Objects.requireNonNullElse(pr.getTeam(), 0)));
 	}
@@ -587,6 +596,20 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 				throw new TooFewHolesForTournamentException();
 			}
 		});
+
+		// the team plays one ball, so the strokes of all team players must be the same
+		var teamStrokes = members.stream().map(playerId -> strokesPerHole(round, playerId)).distinct().count();
+		if (teamStrokes > 1) {
+			throw new RoundNotApplicableForTournamentException("the team players have different strokes in the round");
+		}
+	}
+
+	private static Map<Integer, Integer> strokesPerHole(Round round, Long playerId) {
+
+		return round.getScoreCard()
+				.stream()
+				.filter(scoreCard -> scoreCard.getPlayer().getId().equals(playerId))
+				.collect(Collectors.toMap(ScoreCard::getHole, ScoreCard::getStroke, (first, second) -> first));
 	}
 
 	private static TournamentResult buildEmptyResult(Tournament tournament, TournamentTeam team) {
