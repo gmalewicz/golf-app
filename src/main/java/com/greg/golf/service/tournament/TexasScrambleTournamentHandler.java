@@ -190,6 +190,7 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		var tournament = result.getTournament();
 		verifyOwner(tournament, "Attempt to delete tournament round by unauthorized user");
 		verifyOpen(tournament);
+		lockTournament(tournament);
 
 		if (!detachRound(result, roundId.longValue())) {
 			return;
@@ -352,6 +353,8 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 	}
 
 	private TournamentRound addTeamRound(Tournament tournament, Round round, TournamentTeam team) {
+
+		lockTournament(tournament);
 
 		var members = memberIds(team);
 		verifyRoundCorrectness(round, members);
@@ -611,10 +614,19 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 
 	private static Map<Integer, Integer> strokesPerHole(Round round, Long playerId) {
 
-		return round.getScoreCard()
+		var cards = round.getScoreCard()
 				.stream()
 				.filter(scoreCard -> scoreCard.getPlayer().getId().equals(playerId))
-				.collect(Collectors.toMap(ScoreCard::getHole, ScoreCard::getStroke, (first, second) -> first));
+				.toList();
+		if (cards.stream().map(ScoreCard::getHole).distinct().count() != cards.size()) {
+			throw new RoundNotApplicableForTournamentException("a team player has more than one score card for a hole");
+		}
+		return cards.stream().collect(Collectors.toMap(ScoreCard::getHole, ScoreCard::getStroke));
+	}
+
+	// serializes the changes of the tournament rounds and results, the lock is kept until the end of the transaction
+	private void lockTournament(Tournament tournament) {
+		tournamentRepository.findByIdForUpdate(tournament.getId());
 	}
 
 	private static TournamentResult buildEmptyResult(Tournament tournament, TournamentTeam team) {

@@ -72,6 +72,13 @@
 	<changeSet author="GMALEWICZ" id="cr08-325-6">
 		<dropNotNullConstraint tableName="tournament_result" columnName="player_id" columnDataType="INT" />
 		<rollback>
+			<!-- the rounds are attached to the team results through player_round and tournament_round -->
+			<sql>
+				UPDATE player_round SET tournament_id = NULL
+				WHERE tournament_id IN (SELECT tournament_id FROM tournament_result WHERE player_id IS NULL)
+				AND round_id IN (SELECT tr.round_id FROM tournament_round tr
+					WHERE tr.tournament_result_id IN (SELECT id FROM tournament_result WHERE player_id IS NULL))
+			</sql>
 			<delete tableName="tournament_round">
 				<where>tournament_result_id IN (SELECT id FROM tournament_result WHERE player_id IS NULL)</where>
 			</delete>

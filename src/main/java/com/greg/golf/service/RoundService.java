@@ -178,8 +178,10 @@ public class RoundService {
 
 	@Transactional
 	public void updateScoreCard(Round updRound) {
-		
-		
+
+		// serialize with the attachment of the round to a tournament, the authorization below uses the current link
+		playerRoundRepository.findByRoundIdForUpdate(updRound.getId());
+
 		// get the round first
 		var round = roundRepository.findById(updRound.getId()).orElseThrow();
 		

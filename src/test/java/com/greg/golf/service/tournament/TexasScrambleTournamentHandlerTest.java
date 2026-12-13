@@ -308,6 +308,19 @@ class TexasScrambleTournamentHandlerTest {
 		verify(tournamentRoundRepository, never()).save(any());
 	}
 
+	@DisplayName("Should reject a round whose team player has a duplicated hole")
+	@Test
+	void duplicatedHoleTest() {
+
+		var round = texasRound(Collections.nCopies(18, 5));
+		round.getScoreCard().stream()
+				.filter(scoreCard -> scoreCard.getPlayer().getId().equals(2L) && scoreCard.getHole() == 18)
+				.forEach(scoreCard -> scoreCard.setHole(1));
+
+		assertThrows(RoundNotApplicableForTournamentException.class, () -> handler.addRound(tournament, round, 1L));
+		verify(tournamentRoundRepository, never()).save(any());
+	}
+
 	@DisplayName("Should reject a round already added to a tournament")
 	@Test
 	void alreadyAddedRoundTest() {
