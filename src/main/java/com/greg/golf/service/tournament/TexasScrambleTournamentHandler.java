@@ -96,10 +96,10 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 			}
 			if (incomplete1) {
 				cmp = Integer.compare(r2.getPlayedRounds(), r1.getPlayedRounds());
-				return cmp != 0 ? cmp : Integer.compare(r1.getStrokesNetto(), r2.getStrokesNetto());
+				return cmp == 0 ? Integer.compare(r1.getStrokesNetto(), r2.getStrokesNetto()) : cmp;
 			}
 			cmp = Integer.compare(r1.getStrokesNetto(), r2.getStrokesNetto());
-			return cmp != 0 ? cmp : Integer.compare(r2.getPlayedRounds(), r1.getPlayedRounds());
+			return cmp == 0 ? Integer.compare(r2.getPlayedRounds(), r1.getPlayedRounds()) : cmp;
 		};
 	}
 
@@ -297,7 +297,8 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 		for (var player : players) {
 			var tee = tees.get(player.getId());
 			playerRoundRepository.updatePlayerRoundInfo(player.getWhs(), tee.getSr(), tee.getCr(), tee.getId(),
-					tee.getTeeType(), TEAM_ON_BEHALF, player.getId(), round.getId());
+					tee.getTeeType(), player.getId(), round.getId());
+			playerRoundRepository.updatePlayerRoundTeam(TEAM_ON_BEHALF, player.getId(), round.getId());
 		}
 
 		return addTeamRound(tournament, round, team);
@@ -534,17 +535,21 @@ public class TexasScrambleTournamentHandler implements TournamentTypeHandler {
 			scoreCard.setPlayer(player);
 			scoreCard.setHole(hole + 1);
 			scoreCard.setStroke(input.strokes().get(hole));
-			scoreCard.setPats(input.pats() == null ? valueOrZero(existing == null ? null : existing.getPats())
-					: input.pats().get(hole));
-			scoreCard.setPenalty(input.penalties() == null ? valueOrZero(existing == null ? null : existing.getPenalty())
-					: input.penalties().get(hole));
+			scoreCard.setPats(requestedOrExisting(input.pats(), hole, existing == null ? null : existing.getPats()));
+			scoreCard.setPenalty(requestedOrExisting(input.penalties(), hole,
+					existing == null ? null : existing.getPenalty()));
 			scoreCards.add(scoreCard);
 		}
 		return scoreCards;
 	}
 
-	private static int valueOrZero(Integer value) {
-		return value == null ? 0 : value;
+	// a value of the request wins, otherwise the existing one is kept (0 for a new card)
+	private static int requestedOrExisting(List<Integer> requested, int hole, Integer existing) {
+
+		if (requested != null) {
+			return requested.get(hole);
+		}
+		return existing == null ? 0 : existing;
 	}
 
 	private TournamentTeam findTeam(Tournament tournament, Long teamId) {

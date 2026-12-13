@@ -35,7 +35,7 @@ public final class TexasScrambleAllowances {
 		var ordered = IntStream.range(0, hcps.size()).boxed()
 				.sorted((i1, i2) -> {
 					int cmp = Double.compare(hcps.get(i1), hcps.get(i2));
-					return cmp != 0 ? cmp : Integer.compare(i1, i2);
+					return cmp == 0 ? Integer.compare(i1, i2) : cmp;
 				})
 				.toList();
 		var result = new int[hcps.size()];

@@ -300,7 +300,8 @@ class TexasScrambleTournamentIntegrationTest {
 		for (int i = 0; i < players.size(); i++) {
 			// the online round teams: players 1-2 are team 1, players 3-4 are team 2
 			playerRoundRepository.updatePlayerRoundInfo(10f, tee.getSr(), tee.getCr(), tee.getId(), tee.getTeeType(),
-					i < 2 ? 1 : 2, players.get(i), roundId);
+					players.get(i), roundId);
+			playerRoundRepository.updatePlayerRoundTeam(i < 2 ? 1 : 2, players.get(i), roundId);
 		}
 		return roundId;
 	}

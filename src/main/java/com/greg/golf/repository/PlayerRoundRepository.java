@@ -21,13 +21,19 @@ public interface PlayerRoundRepository extends JpaRepository<PlayerRound, Long> 
 
 	@Transactional(propagation = Propagation.REQUIRED)
 	@Modifying
-	@Query("UPDATE PlayerRound pr SET pr.whs = :whs, pr.teeId = :teeId, pr.sr = :sr, pr.cr = :cr, pr.teeType = :teeType, pr.team = :team where pr.playerId = :playerId AND pr.roundId = :roundId")
+	@Query("UPDATE PlayerRound pr SET pr.whs = :whs, pr.teeId = :teeId, pr.sr = :sr, pr.cr = :cr, pr.teeType = :teeType where pr.playerId = :playerId AND pr.roundId = :roundId")
 	void updatePlayerRoundInfo(@Param("whs") Float whs,
 							  @Param("sr") Integer sr,
 							  @Param("cr") Float cr,
 							  @Param("teeId") Long teeId,
 							  @Param("teeType") Integer teeType,
-							  @Param("team") Integer team,
+							  @Param("playerId") Long playerId,
+							  @Param("roundId") Long roundId);
+
+	@Transactional(propagation = Propagation.REQUIRED)
+	@Modifying
+	@Query("UPDATE PlayerRound pr SET pr.team = :team where pr.playerId = :playerId AND pr.roundId = :roundId")
+	void updatePlayerRoundTeam(@Param("team") Integer team,
 							  @Param("playerId") Long playerId,
 							  @Param("roundId") Long roundId);
 	

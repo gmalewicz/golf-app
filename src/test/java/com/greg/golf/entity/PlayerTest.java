@@ -2,7 +2,6 @@ package com.greg.golf.entity;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.TreeSet;
 
@@ -45,6 +44,6 @@ class PlayerTest {
 		var player = new Player();
 		player.setId(5L);
 
-		assertTrue(player.equals(new ProxyLikePlayer(5L)));
+		assertEquals(player, new ProxyLikePlayer(5L));
 	}
 }

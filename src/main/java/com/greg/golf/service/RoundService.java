@@ -93,9 +93,9 @@ public class RoundService {
 														round.getCourse().getTees().getFirst().getCr(),
 														round.getCourse().getTees().getFirst().getId(),
 														round.getCourse().getTees().getFirst().getTeeType(),
-														round.getTeam(),
 														player.getId(),
 														round.getId());
+			updatePlayerRoundTeam(round, player);
 		}, () -> {
 			log.debug("trying to add not matching round");
 			round.getScoreCard().forEach(card -> card.setRound(round));
@@ -105,12 +105,19 @@ public class RoundService {
 													round.getCourse().getTees().getFirst().getCr(),
 														round.getCourse().getTees().getFirst().getId(),
 														round.getCourse().getTees().getFirst().getTeeType(),
-														round.getTeam(),
 														player.getId(),
 														round.getId());
+			updatePlayerRoundTeam(round, player);
 		});
 
 		return round;
+	}
+
+	private void updatePlayerRoundTeam(Round round, Player player) {
+
+		if (round.getTeam() != null) {
+			playerRoundRepository.updatePlayerRoundTeam(round.getTeam(), player.getId(), round.getId());
+		}
 	}
 	
 	@Transactional(readOnly = true)

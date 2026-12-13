@@ -106,7 +106,7 @@ class RoundServiceTest {
 		round.getScoreCard().add(scoreCard);
 		round = roundRepository.save(round);
 		roundId = round.getId();
-		playerRoundRepository.updatePlayerRoundInfo(player.getWhs(), 1, 1F, 2L, 1, null, player.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(player.getWhs(), 1, 1F, 2L, 1, player.getId(), round.getId());
 
 		log.info("Set up completed");
 	}
@@ -433,9 +433,12 @@ class RoundServiceTest {
 			round.getScoreCard().add(scoreCard(round, player, 1, 5));
 		}
 		round = roundRepository.save(round);
-		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, requester.getId(), round.getId());
-		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, teammate.getId(), round.getId());
-		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 2, otherTeamPlayer.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, teammate.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, otherTeamPlayer.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundTeam(1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundTeam(1, teammate.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundTeam(2, otherTeamPlayer.getId(), round.getId());
 
 		var updRound = new Round();
 		updRound.setId(round.getId());
@@ -478,8 +481,10 @@ class RoundServiceTest {
 			round.getScoreCard().add(scoreCard(round, player, 1, 5));
 		}
 		round = roundRepository.save(round);
-		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, requester.getId(), round.getId());
-		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, 1, teammate.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundInfo(30f, 1, 1F, 2L, 1, teammate.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundTeam(1, requester.getId(), round.getId());
+		playerRoundRepository.updatePlayerRoundTeam(1, teammate.getId(), round.getId());
 
 		var tournament = new Tournament();
 		tournament.setEndDate(round.getRoundDate());
