@@ -61,6 +61,20 @@ public class Tournament {
 	private Boolean canUpdateHcp;
 	
 	@EqualsAndHashCode.Exclude
+	@NotNull
+	@Column(name = "type")
+	private Integer type = 0;
+
+	@EqualsAndHashCode.Exclude
+	@Column(name = "team_size_mode")
+	private Integer teamSizeMode;
+
+	@EqualsAndHashCode.Exclude
+	@NotNull
+	@Column(name = "teams_finalized")
+	private Boolean teamsFinalized = false;
+
+	@EqualsAndHashCode.Exclude
 	@ToString.Exclude
 	//@JsonIgnore
 	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "tournament", orphanRemoval = true)
@@ -76,5 +90,11 @@ public class Tournament {
 	@ToString.Exclude
 	@OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "tournament", orphanRemoval = true)
 	private TeeTimeParameters teeTimeParameters;
+
+	// declared after the results: results referencing a team must be deleted before the team
+	@EqualsAndHashCode.Exclude
+	@ToString.Exclude
+	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "tournament", orphanRemoval = true)
+	private List<TournamentTeam> teams = new java.util.ArrayList<>();
 
 }

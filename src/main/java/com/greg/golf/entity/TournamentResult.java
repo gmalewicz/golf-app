@@ -28,9 +28,14 @@ public class TournamentResult {
 
 	@ToString.Exclude
 	@EqualsAndHashCode.Exclude
-	@NotNull
 	@ManyToOne(fetch = FetchType.LAZY)
 	private Player player;
+
+	@ToString.Exclude
+	@EqualsAndHashCode.Exclude
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "team_id")
+	private TournamentTeam team;
 
 	@NotNull
 	@Column(name = "strokes_brutto")

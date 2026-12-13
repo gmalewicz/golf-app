@@ -3,6 +3,7 @@ package com.greg.golf.service;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ import com.greg.golf.entity.Player;
 import com.greg.golf.entity.PlayerRound;
 import com.greg.golf.entity.Round;
 import com.greg.golf.entity.ScoreCard;
+import com.greg.golf.entity.helpers.Common;
 import com.greg.golf.error.PlayerAlreadyHasThatRoundException;
 import com.greg.golf.error.ScoreCardUpdateException;
 import com.greg.golf.error.TooManyPlayersException;
@@ -91,9 +93,9 @@ public class RoundService {
 														round.getCourse().getTees().getFirst().getCr(),
 														round.getCourse().getTees().getFirst().getId(),
 														round.getCourse().getTees().getFirst().getTeeType(),
-														round.getTeam(),
 														player.getId(),
 														round.getId());
+			updatePlayerRoundTeam(round, player);
 		}, () -> {
 			log.debug("trying to add not matching round");
 			round.getScoreCard().forEach(card -> card.setRound(round));
@@ -103,12 +105,19 @@ public class RoundService {
 													round.getCourse().getTees().getFirst().getCr(),
 														round.getCourse().getTees().getFirst().getId(),
 														round.getCourse().getTees().getFirst().getTeeType(),
-														round.getTeam(),
 														player.getId(),
 														round.getId());
+			updatePlayerRoundTeam(round, player);
 		});
 
 		return round;
+	}
+
+	private void updatePlayerRoundTeam(Round round, Player player) {
+
+		if (round.getTeam() != null) {
+			playerRoundRepository.updatePlayerRoundTeam(round.getTeam(), player.getId(), round.getId());
+		}
 	}
 	
 	@Transactional(readOnly = true)
@@ -169,8 +178,10 @@ public class RoundService {
 
 	@Transactional
 	public void updateScoreCard(Round updRound) {
-		
-		
+
+		// serialize with the attachment of the round to a tournament, the authorization below uses the current link
+		playerRoundRepository.findByRoundIdForUpdate(updRound.getId());
+
 		// get the round first
 		var round = roundRepository.findById(updRound.getId()).orElseThrow();
 		
@@ -206,6 +217,8 @@ public class RoundService {
 		});
 		round.getScoreCard().addAll(updRound.getScoreCard());
 
+		updateTeammatesScoreCards(round, playerRound, updRound);
+
 		roundRepository.save(round);
 
 		if (updRound.getTeeId() != null) {
@@ -214,6 +227,59 @@ public class RoundService {
 		}
 
 		log.debug("Score card updated");
+	}
+
+	// in Texas Scramble the team shares the result, so it is copied to the score cards of all team mates
+	private void updateTeammatesScoreCards(Round round, PlayerRound requesterRound, Round updRound) {
+
+		if (round.getFormat() == null || round.getFormat() != Common.TEXAS_SCRAMBLE_FORMAT
+				|| requesterRound.getTeam() == null) {
+			return;
+		}
+
+		var teammateRounds = playerRoundRepository.findByRoundIdOrderByPlayerId(round.getId())
+				.orElseGet(List::of)
+				.stream()
+				.filter(pr -> requesterRound.getTeam().equals(pr.getTeam())
+						&& !pr.getPlayerId().equals(requesterRound.getPlayerId()))
+				.toList();
+
+		if (teammateRounds.isEmpty()) {
+			return;
+		}
+
+		// every tournament affected by the change must be edited by its owner, as for the requester's card
+		teammateRounds.stream()
+				.map(PlayerRound::getTournamentId)
+				.filter(Objects::nonNull)
+				.distinct()
+				.forEach(tournamentId -> {
+					var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+					RoleVerification.verifyPlayer(tournament.getPlayer().getId(),
+							"Attempt to update tournament score card by unauthorized user");
+				});
+
+		var teammates = teammateRounds.stream().map(PlayerRound::getPlayerId).collect(Collectors.toSet());
+
+		var teammatesCards = round.getScoreCard()
+				.stream()
+				.filter(sc -> teammates.contains(sc.getPlayer().getId()))
+				.toList();
+		round.getScoreCard().removeAll(teammatesCards);
+
+		teammates.forEach(teammateId -> {
+			var teammate = playerRepository.findById(teammateId).orElseThrow();
+			updRound.getScoreCard().forEach(sc -> {
+				var copy = new ScoreCard();
+				copy.setRound(round);
+				copy.setPlayer(teammate);
+				copy.setHole(sc.getHole());
+				copy.setStroke(sc.getStroke());
+				copy.setPats(sc.getPats());
+				copy.setPenalty(sc.getPenalty());
+				round.getScoreCard().add(copy);
+			});
+		});
 	}
 
 	@Transactional(readOnly = true)

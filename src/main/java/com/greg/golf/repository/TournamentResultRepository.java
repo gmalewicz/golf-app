@@ -20,6 +20,13 @@ public interface TournamentResultRepository extends JpaRepository<TournamentResu
 	
 	//test required !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 	Optional<TournamentResult> findByTournament(Tournament tournament);
+
+	boolean existsByTournament(Tournament tournament);
+
+	Optional<TournamentResult> findByTournamentAndTeam(Tournament tournament, com.greg.golf.entity.TournamentTeam team);
+
+	@EntityGraph(attributePaths = { "team", "team.players" })
+	List<TournamentResult> findAllByTournament(Tournament tournament);
 	
 	@EntityGraph(attributePaths = { "player"})
 	List<TournamentResult> findByTournamentOrderByPlayedRoundsDescStbNetDesc(Tournament tournament);

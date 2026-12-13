@@ -8,7 +8,7 @@ import java.util.Map;
 
 public class GolfOAuth2User implements OAuth2User {
 
-    private OAuth2User oauth2User;
+    private final OAuth2User oauth2User;
 
     public GolfOAuth2User(OAuth2User oauth2User) {
         this.oauth2User = oauth2User;

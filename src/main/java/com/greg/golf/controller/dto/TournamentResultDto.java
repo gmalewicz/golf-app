@@ -13,9 +13,11 @@ public class TournamentResultDto {
 	@Schema(description = "Result identifier", example = "25", accessMode = READ_ONLY)
 	private Long id;
 
-	@NotNull
-	@Schema(description = "Player for scorecard", accessMode = READ_ONLY)
+	@Schema(description = "Player for scorecard, not used for team results", accessMode = READ_ONLY)
 	private PlayerDto player;
+
+	@Schema(description = "Team for team results (e.g. Texas Scramble)", accessMode = READ_ONLY)
+	private TournamentTeamDto team;
 
 	@NotNull
 	@Schema(description = "Tournament gross strokes", accessMode = READ_ONLY, minimum = "0")

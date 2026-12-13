@@ -115,7 +115,8 @@ public class Player implements Comparable<Player> {
 	@Override
 	public int compareTo(Player o) {
 		
-		return Long.compare(id, o.id);
+		// getters are required: the other player may be a Hibernate proxy with uninitialized fields
+		return Long.compare(getId(), o.getId());
 	}
 
 	@Override
@@ -127,7 +128,7 @@ public class Player implements Comparable<Player> {
 			return false;
 		}
 		
-		if (id.equals(((Player) obj).id)) {
+		if (getId().equals(((Player) obj).getId())) {
 			retVal = true;
 		}
 	
