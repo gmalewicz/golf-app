@@ -105,7 +105,7 @@ dependencies {
 
     liquibaseRuntime sourceSets.main.output
     liquibaseRuntime 'org.liquibase:liquibase-core:5.0.4'
-    liquibaseRuntime 'org.liquibase.ext:liquibase-hibernate6:5.0.4'
+    liquibaseRuntime 'org.liquibase.ext:liquibase-hibernate6:5.0.5'
     liquibaseRuntime 'info.picocli:picocli:4.7.7'
     liquibaseRuntime 'io.hypersistence:hypersistence-utils-hibernate-63:3.16.0'
 }
