@@ -231,6 +231,23 @@ class TournamentTeamServiceTest {
 		assertTrue(tournament.getTeamsFinalized());
 	}
 
+	@DisplayName("Should finalize teams of 2 players only, an odd number of players cannot be finalized")
+	@Test
+	void finalizeTeamsOfTwoTest() {
+
+		// 5 players: one of them is not in a team
+		when(tournamentPlayerRepository.findByTournamentId(TOURNAMENT_ID)).thenReturn(
+				List.of(tournamentPlayer(1L), tournamentPlayer(2L), tournamentPlayer(3L), tournamentPlayer(4L), tournamentPlayer(5L)));
+		when(tournamentTeamRepository.findByTournamentIdOrderByTeamNumberAsc(TOURNAMENT_ID))
+				.thenReturn(List.of(team(1, 1L, 2L), team(2, 3L, 4L)));
+		assertThrows(InvalidTeamsException.class, () -> tournamentTeamService.finalizeTeams(TOURNAMENT_ID));
+
+		// a team of 3 is rejected as a draft
+		List<TournamentTeam> tooBig = List.of(team(1, 1L, 2L, 3L), team(2, 4L));
+		assertThrows(InvalidTeamsException.class, () -> tournamentTeamService.saveTeams(TOURNAMENT_ID, tooBig));
+		assertFalse(tournament.getTeamsFinalized());
+	}
+
 	@DisplayName("Should delete draft teams")
 	@Test
 	void deleteDraftTest() {

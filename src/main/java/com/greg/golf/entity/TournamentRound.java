@@ -1,5 +1,8 @@
 package com.greg.golf.entity;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -71,4 +74,11 @@ public class TournamentRound {
 
 	@Column(name = "tee")
 	private String tee;
+
+	// per player details of a team round (Four Ball Stroke Play), empty for the other tournament types
+	@ToString.Exclude
+	@EqualsAndHashCode.Exclude
+	@OneToMany(mappedBy = "tournamentRound", cascade = CascadeType.ALL, orphanRemoval = true)
+	@OrderBy("position ASC")
+	private List<TournamentRoundPlayer> players = new ArrayList<>();
 }

@@ -46,4 +46,5 @@
 	<include file="liquibase-319.xml" relativeToChangelogFile="true"/>
 	<include file="liquibase-322.xml" relativeToChangelogFile="true"/>
 	<include file="liquibase-325.xml" relativeToChangelogFile="true"/>
+	<include file="liquibase-326.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

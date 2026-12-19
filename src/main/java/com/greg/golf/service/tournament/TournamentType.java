@@ -8,7 +8,8 @@ import java.util.Arrays;
 public enum TournamentType {
 
 	STROKE_PLAY(0),
-	TEXAS_SCRAMBLE(1);
+	TEXAS_SCRAMBLE(1),
+	FOUR_BALL_STROKE_PLAY(2);
 
 	private final int code;
 

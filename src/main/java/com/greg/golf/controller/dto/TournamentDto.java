@@ -56,8 +56,8 @@ public class TournamentDto {
 	private Integer maxPlayHcp;
 
 	@Min(0)
-	@Max(1)
-	@Schema(description = "Tournament type: 0 - stroke play (default), 1 - Texas Scramble. Set on creation only", example = "0", accessMode = READ_WRITE)
+	@Max(2)
+	@Schema(description = "Tournament type: 0 - stroke play (default), 1 - Texas Scramble, 2 - Four Ball Stroke Play. Set on creation only", example = "0", accessMode = READ_WRITE)
 	private Integer type;
 
 	@Min(1)

@@ -161,6 +161,29 @@ class TournamentControllerTest {
 				.content(objectMapper.writeValueAsString(input))).andExpect(status().isOk()).andReturn();
 	}
 
+	@DisplayName("Should accept Four Ball Stroke Play and reject unknown tournament type")
+	@Test
+	void addTournamentTypeBoundsTest() throws Exception {
+
+		var input = new TournamentDto();
+		input.setId(1L);
+		input.setName("Test");
+		input.setStartDate(Instant.ofEpochMilli(1));
+		input.setEndDate(Instant.ofEpochMilli(1));
+		input.setBestRounds(0);
+		input.setType(2);
+		input.setPlayHcpMultiplayer(0.85f);
+
+		when(modelMapper.map(any(), any())).thenReturn(null);
+
+		mockMvc.perform(post("/rest/Tournament").contentType("application/json").characterEncoding("utf-8")
+				.content(objectMapper.writeValueAsString(input))).andExpect(status().isOk());
+
+		input.setType(3);
+		mockMvc.perform(post("/rest/Tournament").contentType("application/json").characterEncoding("utf-8")
+				.content(objectMapper.writeValueAsString(input))).andExpect(status().isBadRequest());
+	}
+
 	@DisplayName("Should get rounds added for tournament with correct result")
 	@Test
 	void getAddedRoundsForTournamentTest() throws Exception {

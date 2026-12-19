@@ -317,7 +317,7 @@ public class TournamentController extends BaseController {
 	}
 
 	@Tag(name = "Tournament API")
-	@Operation(summary = "Return teams of a team tournament (Texas Scramble). Draft teams are returned to the tournament owner only")
+	@Operation(summary = "Return teams of a team tournament (Texas Scramble, Four Ball Stroke Play). Draft teams are returned to the tournament owner only")
 	@GetMapping(value = "/rest/Tournament/Teams/{tournamentId}")
 	public TournamentTeamsDto getTeams(
 			@Parameter(description = "Tournament id", example = "1", required = true)
@@ -370,7 +370,7 @@ public class TournamentController extends BaseController {
 	}
 
 	@Tag(name = "Tournament API")
-	@Operation(summary = "Adds a team round on behalf of the team to a team tournament (Texas Scramble)")
+	@Operation(summary = "Adds a team round on behalf of the team to a team tournament (Texas Scramble, Four Ball Stroke Play)")
 	@PostMapping(value = "/rest/TournamentRoundOnBehalf/Team/{tournamentId}/{teamId}")
 	public TournamentRound addTeamRoundOnBehalf(
 			@Parameter(description = "Tournament id", example = "1", required = true)
@@ -384,7 +384,7 @@ public class TournamentController extends BaseController {
 	}
 
 	@Tag(name = "Tournament API")
-	@Operation(summary = "Updates a team round of a team tournament (Texas Scramble) and recalculates the team result")
+	@Operation(summary = "Updates a team round of a team tournament (Texas Scramble, Four Ball Stroke Play) and recalculates the team result")
 	@PutMapping(value = "/rest/TournamentRoundOnBehalf/Team/{tournamentId}/{teamId}/{roundId}")
 	public TournamentRound updateTeamRoundOnBehalf(
 			@Parameter(description = "Tournament id", example = "1", required = true)
@@ -414,8 +414,13 @@ public class TournamentController extends BaseController {
 	private static TeamRoundInput toTeamRoundInput(TeamRoundDto teamRoundDto) {
 
 		var playerTees = new java.util.LinkedHashMap<Long, Long>();
-		teamRoundDto.getPlayerTees().forEach(playerTee -> playerTees.put(playerTee.getPlayerId(), playerTee.getTeeId()));
+		var playerHoles = new java.util.LinkedHashMap<Long, TeamRoundInput.PlayerHoles>();
+		teamRoundDto.getPlayerTees().forEach(playerTee -> {
+			playerTees.put(playerTee.getPlayerId(), playerTee.getTeeId());
+			playerHoles.put(playerTee.getPlayerId(),
+					new TeamRoundInput.PlayerHoles(playerTee.getStrokes(), playerTee.getPats(), playerTee.getPenalties()));
+		});
 		return new TeamRoundInput(teamRoundDto.getCourseId(), teamRoundDto.getStrokes(), teamRoundDto.getPats(),
-				teamRoundDto.getPenalties(), playerTees);
+				teamRoundDto.getPenalties(), playerTees, playerHoles);
 	}
 }

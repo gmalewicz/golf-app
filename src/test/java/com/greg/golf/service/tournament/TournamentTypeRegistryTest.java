@@ -39,6 +39,25 @@ class TournamentTypeRegistryTest {
 		assertSame(strokePlay, registry.get(tournament));
 	}
 
+	@DisplayName("Should resolve the Four Ball Stroke Play handler by the type code 2")
+	@Test
+	void resolveFourBallTest() {
+
+		var texas = mock(TournamentTypeHandler.class);
+		when(texas.type()).thenReturn(TournamentType.TEXAS_SCRAMBLE);
+		var fourBall = mock(TournamentTypeHandler.class);
+		when(fourBall.type()).thenReturn(TournamentType.FOUR_BALL_STROKE_PLAY);
+		var registry = new TournamentTypeRegistry(List.of(texas, fourBall));
+
+		var tournament = new Tournament();
+		tournament.setType(2);
+		assertSame(fourBall, registry.get(tournament));
+		assertSame(fourBall, registry.get(TournamentType.fromCode(2)));
+		assertEquals(TournamentType.FOUR_BALL_STROKE_PLAY, TournamentType.fromCode(2));
+		tournament.setType(1);
+		assertSame(texas, registry.get(tournament));
+	}
+
 	@DisplayName("Should throw for an unknown type or a type without a handler")
 	@Test
 	void unknownTypeTest() {

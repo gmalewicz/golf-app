@@ -17,9 +17,9 @@ public class TeamRoundDto {
 	@Schema(description = "Course identifier", example = "1")
 	private Long courseId;
 
-	@NotNull
+	// mandatory for Texas Scramble (checked by the tournament type handler), Four Ball uses the strokes per player
 	@Size(min = 18, max = 18)
-	@Schema(description = "Team gross strokes per hole, 16 means the ball has been picked up")
+	@Schema(description = "Team gross strokes per hole, 16 means the ball has been picked up (Texas Scramble)")
 	private List<Integer> strokes;
 
 	@Schema(description = "Team putts per hole, optional")

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+		xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+		xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd">
+
+	<!-- CR-09: per player details of a Four Ball Stroke Play tournament team round (tournament type 2), additive only -->
+	<changeSet author="GMALEWICZ" id="cr09-326-1">
+		<createTable tableName="tournament_round_player">
+			<column autoIncrement="true" name="id" type="BIGINT">
+				<constraints primaryKey="true" primaryKeyName="tournament_round_playerPK" />
+			</column>
+			<!-- tournament_round.id is SERIAL (liquibase-131.xml), so the referencing column is INT -->
+			<column name="tournament_round_id" type="INT">
+				<constraints nullable="false" />
+			</column>
+			<column name="player_id" type="BIGINT">
+				<constraints nullable="false" />
+			</column>
+			<column name="position" type="INT">
+				<constraints nullable="false" />
+			</column>
+			<column name="tee" type="VARCHAR(50)" />
+			<column name="whs" type="REAL">
+				<constraints nullable="false" />
+			</column>
+			<column name="course_hcp" type="INT">
+				<constraints nullable="false" />
+			</column>
+			<column name="playing_hcp" type="INT">
+				<constraints nullable="false" />
+			</column>
+		</createTable>
+		<addForeignKeyConstraint baseColumnNames="tournament_round_id" baseTableName="tournament_round_player"
+			constraintName="tournament_round_player_round_fky" referencedColumnNames="id" referencedTableName="tournament_round"
+			onDelete="CASCADE" />
+		<addUniqueConstraint tableName="tournament_round_player" columnNames="tournament_round_id, player_id"
+			constraintName="tournament_round_player_uk" />
+	</changeSet>
+</databaseChangeLog>
