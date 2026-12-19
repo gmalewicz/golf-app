@@ -198,9 +198,8 @@ class FourBallStrokePlayTournamentIntegrationTest {
 		assertPlayerDetails(round1);
 		assertEquals(2, countPlayerDetails(round1));
 
-		var pickedUp = new ArrayList<>(Collections.nCopies(18, 5));
-		pickedUp.set(0, Common.HOLE_GIVEN_UP);
-		// both players picked up on the first hole: the round is not counted in Strokes Net
+		var pickedUp = new ArrayList<>(Collections.nCopies(18, Common.HOLE_GIVEN_UP));
+		// both players picked up on all holes: the round is not counted in Strokes Net
 		var round2 = tournamentService.addTeamRoundOnBehalf(tournamentId, teams.get(1).getId(),
 				input(pickedUp, pickedUp, 2, 3));
 		rounds.add(round2.getRoundId().longValue());

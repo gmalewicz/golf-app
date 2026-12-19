@@ -1,5 +1,7 @@
 package com.greg.golf.service.tournament;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -116,7 +118,7 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 	protected TeamRoundScore score(Tournament tournament, Round round, List<PlayerRound> playerRounds,
 			Map<Long, Float> whs) {
 
-		var allowance = toDouble(tournament.getPlayHcpMultiplayer());
+		var allowance = toDecimal(tournament.getPlayHcpMultiplayer());
 		var holes = round.getCourse().getHoles();
 		int par = round.getCourse().getPar();
 
@@ -132,7 +134,7 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 				throw new RoundNotApplicableForTournamentException("the player is not a player of the tournament");
 			}
 
-			double unrounded = unroundedCourseHcp(playerWhs, playerRound.getSr(), playerRound.getCr(), par);
+			var unrounded = unroundedCourseHcp(playerWhs, playerRound.getSr(), playerRound.getCr(), par);
 			int playingHcp = playingHcp(unrounded, allowance);
 			holeHcp[i] = holeHandicaps(playingHcp, holes.stream().map(Hole::getSi).toList());
 
@@ -147,7 +149,7 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 			detail.setPosition(i + 1);
 			detail.setTee(teeName(playerRound));
 			detail.setWhs(playerWhs);
-			detail.setCourseHcp((int) Math.round(unrounded));
+			detail.setCourseHcp(round(unrounded));
 			detail.setPlayingHcp(playingHcp);
 			details.add(detail);
 		}
@@ -157,23 +159,37 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 		return new TeamRoundScore(best.gross(), best.net(), best.strokes(), 0, 0, 0f, details);
 	}
 
+	@Override
+	protected String roundTee(List<PlayerRound> playerRounds) {
+		// the players play from different tees, the tee of each player is in the player details
+		return null;
+	}
+
 	private String teeName(PlayerRound playerRound) {
 		return playerRound.getTeeId() == null ? null
 				: courseTeeRepository.findById(playerRound.getTeeId()).map(CourseTee::getTee).orElse(null);
 	}
 
 	/** Floats are converted through their decimal form so that 0.9f is 0.9 as on the frontend. */
-	static double toDouble(Float value) {
-		return Double.parseDouble(Float.toString(value));
+	static BigDecimal toDecimal(Float value) {
+		return new BigDecimal(Float.toString(value));
 	}
 
-	static double unroundedCourseHcp(Float whs, Integer sr, Float cr, int par) {
-		return toDouble(whs) * sr / 113 + toDouble(cr) - par;
+	/** Exact value, divided by 113 last with a scale that is far beyond the precision needed for rounding. */
+	static BigDecimal unroundedCourseHcp(Float whs, Integer sr, Float cr, int par) {
+		return toDecimal(whs).multiply(BigDecimal.valueOf(sr))
+				.divide(BigDecimal.valueOf(113), 20, RoundingMode.HALF_EVEN)
+				.add(toDecimal(cr)).subtract(BigDecimal.valueOf(par));
 	}
 
 	/** The allowance is applied to the unrounded course handicap and the result is rounded once. */
-	static int playingHcp(double unroundedCourseHcp, double allowance) {
-		return (int) Math.round(unroundedCourseHcp * allowance);
+	static int playingHcp(BigDecimal unroundedCourseHcp, BigDecimal allowance) {
+		return round(unroundedCourseHcp.multiply(allowance));
+	}
+
+	/** Same tie rule as Math.round: half values go towards positive infinity (-9.5 gives -9, 9.5 gives 10). */
+	static int round(BigDecimal value) {
+		return value.add(new BigDecimal("0.5")).setScale(0, RoundingMode.FLOOR).intValueExact();
 	}
 
 	/**
@@ -194,7 +210,8 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 	/**
 	 * Best ball result of a team: the lowest net score (stroke minus the handicap strokes of the hole) of the players
 	 * that did not pick up the ball, counted only when all players entered a score for the hole; on a tie the lower gross
-	 * counts. A hole on which all players picked up the ball is excluded and the round is not a stroke round.
+	 * counts. A hole on which all players picked up the ball is excluded; the round is a stroke round when at least one
+	 * hole is counted.
 	 *
 	 * @param strokes gross strokes [player][hole], 0 when not entered, 16 when the ball has been picked up
 	 * @param holeHcp handicap strokes received [player][hole]
@@ -203,7 +220,7 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 
 		int gross = 0;
 		int net = 0;
-		boolean strokeRound = true;
+		int countedHoles = 0;
 
 		for (int hole = 0; hole < TOURNAMENT_HOLES; hole++) {
 			final int holeIdx = hole;
@@ -216,16 +233,15 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 					.filter(player -> strokes[player][holeIdx] < Common.HOLE_GIVEN_UP)
 					.boxed()
 					.toList();
-			if (counting.isEmpty()) {
-				strokeRound = false;
-			} else {
+			if (!counting.isEmpty()) {
 				int bestPlayer = bestPlayer(counting, strokes, holeHcp, hole);
 				gross += strokes[bestPlayer][hole];
 				net += strokes[bestPlayer][hole] - holeHcp[bestPlayer][hole];
+				countedHoles++;
 			}
 		}
 
-		return strokeRound ? new BestBallScore(gross, net, true) : new BestBallScore(0, 0, false);
+		return new BestBallScore(gross, net, countedHoles > 0);
 	}
 
 	private static int bestPlayer(List<Integer> counting, int[][] strokes, int[][] holeHcp, int hole) {

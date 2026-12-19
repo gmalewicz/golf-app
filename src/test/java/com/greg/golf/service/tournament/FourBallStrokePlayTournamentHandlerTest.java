@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -156,23 +158,33 @@ class FourBallStrokePlayTournamentHandlerTest {
 	void playingHcpTest() {
 
 		// sr 113 and cr equal to par: course handicap = WHS
-		assertEquals(10, FourBallStrokePlayTournamentHandler.playingHcp(10, 1));
-		assertEquals(9, FourBallStrokePlayTournamentHandler.playingHcp(10, 0.9));
-		assertEquals(9, FourBallStrokePlayTournamentHandler.playingHcp(10, 0.85));
+		assertEquals(10, playingHcp(10, 1));
+		assertEquals(9, playingHcp(10, 0.9));
+		assertEquals(9, playingHcp(10, 0.85));
 		// 12.5 * 85% = 10.625
-		assertEquals(11, FourBallStrokePlayTournamentHandler.playingHcp(12.5, 0.85));
+		assertEquals(11, playingHcp(12.5, 0.85));
 		// the allowance is stored as float: 5 * 0.9f must still be 4.5, which rounds up
 		assertEquals(5, FourBallStrokePlayTournamentHandler.playingHcp(
 				FourBallStrokePlayTournamentHandler.unroundedCourseHcp(5f, 113, 72f, PAR),
-				FourBallStrokePlayTournamentHandler.toDouble(0.9f)));
+				FourBallStrokePlayTournamentHandler.toDecimal(0.9f)));
 
 		// 10 * 130 / 113 + 73 - 72 = 12.504: rounding once gives 11, rounding the course handicap first would give 12
-		double unrounded = FourBallStrokePlayTournamentHandler.unroundedCourseHcp(10f, 130, 73f, PAR);
-		assertEquals(13, Math.round(unrounded));
-		assertEquals(11, FourBallStrokePlayTournamentHandler.playingHcp(unrounded, 0.9));
+		var unrounded = FourBallStrokePlayTournamentHandler.unroundedCourseHcp(10f, 130, 73f, PAR);
+		assertEquals(13, FourBallStrokePlayTournamentHandler.round(unrounded));
+		assertEquals(11, FourBallStrokePlayTournamentHandler.playingHcp(unrounded, new BigDecimal("0.9")));
 
 		// a negative playing handicap
-		assertEquals(-4, FourBallStrokePlayTournamentHandler.playingHcp(-5, 0.85));
+		assertEquals(-4, playingHcp(-5, 0.85));
+
+		// WHS -4.6, slope 113, rating 67.1, par 72 is exactly -9.5, which rounds towards positive infinity as Math.round
+		var tie = FourBallStrokePlayTournamentHandler.unroundedCourseHcp(-4.6f, 113, 67.1f, PAR);
+		assertEquals(0, new BigDecimal("-9.5").compareTo(tie));
+		assertEquals(-9, FourBallStrokePlayTournamentHandler.playingHcp(tie, BigDecimal.ONE));
+	}
+
+	private static int playingHcp(double unrounded, double allowance) {
+		return FourBallStrokePlayTournamentHandler.playingHcp(BigDecimal.valueOf(unrounded),
+				BigDecimal.valueOf(allowance));
 	}
 
 	@DisplayName("Should distribute the handicap strokes over the holes by the stroke index")
@@ -260,6 +272,14 @@ class FourBallStrokePlayTournamentHandlerTest {
 
 		second[2] = Common.HOLE_GIVEN_UP;
 		best = FourBallStrokePlayTournamentHandler.bestBallScore(new int[][] {first, second},
+				new int[][] {filled(0), filled(0)});
+		// hole 3 is excluded, the other holes still count
+		assertTrue(best.strokes());
+		assertEquals(17 * 5, best.net());
+		assertEquals(17 * 5, best.gross());
+
+		var allPickedUp = filled(Common.HOLE_GIVEN_UP);
+		best = FourBallStrokePlayTournamentHandler.bestBallScore(new int[][] {allPickedUp, allPickedUp},
 				new int[][] {filled(0), filled(0)});
 		assertFalse(best.strokes());
 		assertEquals(0, best.net());
@@ -379,7 +399,8 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertEquals(0, tournamentRound.getPlayingHcp());
 		assertEquals(0, tournamentRound.getCourseHcp());
 		assertEquals(0f, tournamentRound.getHcp());
-		assertEquals("tee50", tournamentRound.getTee());
+		// the tees of the players are in the player details only
+		assertNull(tournamentRound.getTee());
 
 		var result = tournamentRound.getTournamentResult();
 		assertThat(result.getTeam().getTeamNumber()).isEqualTo(1);
@@ -443,7 +464,7 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertEquals(90, tournamentRound.getStrokesBrutto());
 	}
 
-	@DisplayName("Should count a round with both players picking up on a hole as played but not in Strokes Net")
+	@DisplayName("Should exclude a hole where both players picked up without discarding the other holes")
 	@Test
 	void pickedUpBallTest() {
 
@@ -453,6 +474,22 @@ class FourBallStrokePlayTournamentHandlerTest {
 		second[3] = Common.HOLE_GIVEN_UP;
 
 		var tournamentRound = handler.addRound(tournament, fourBallRound(first, second), 1L).getFirst();
+
+		assertTrue(tournamentRound.getStrokes());
+		assertEquals(17 * 5, tournamentRound.getStrokesBrutto());
+		var result = tournamentRound.getTournamentResult();
+		assertEquals(1, result.getPlayedRounds());
+		assertEquals(1, result.getStrokeRounds());
+		assertThat(tournamentRound.getPlayers()).hasSize(2);
+	}
+
+	@DisplayName("Should count a round with both players picking up on all holes as played but not in Strokes Net")
+	@Test
+	void allPickedUpBallTest() {
+
+		var pickedUp = filled(Common.HOLE_GIVEN_UP);
+
+		var tournamentRound = handler.addRound(tournament, fourBallRound(pickedUp, pickedUp), 1L).getFirst();
 
 		assertFalse(tournamentRound.getStrokes());
 		assertEquals(0, tournamentRound.getStrokesNetto());
@@ -556,6 +593,20 @@ class FourBallStrokePlayTournamentHandlerTest {
 		verify(tournamentRoundRepository, never()).save(any());
 	}
 
+	@DisplayName("Should reject a round with 18 cards of a player that do not cover each hole once")
+	@Test
+	void duplicatedHoleTest() {
+
+		var round = fourBallRound(strokes(5), strokes(5));
+		// hole 18 of player 2 is replaced with a second card of hole 1
+		round.getScoreCard().stream()
+				.filter(scoreCard -> scoreCard.getPlayer().getId().equals(2L) && scoreCard.getHole() == 18)
+				.forEach(scoreCard -> scoreCard.setHole(1));
+
+		assertThrows(TooFewHolesForTournamentException.class, () -> handler.addRound(tournament, round, 1L));
+		verify(tournamentRoundRepository, never()).save(any());
+	}
+
 	@DisplayName("Should add the same round for both teams of a round with 4 players")
 	@Test
 	void roundWithTwoTeamsTest() {
@@ -597,6 +648,19 @@ class FourBallStrokePlayTournamentHandlerTest {
 		tournament.setTeamsFinalized(true);
 		tournament.setStatus(Tournament.STATUS_CLOSE);
 		assertThrows(GeneralException.class, () -> handler.addRound(tournament, round, 1L));
+	}
+
+	@DisplayName("Should check the status of the tournament refreshed under the lock")
+	@Test
+	void closedAfterLoadTest() {
+
+		var round = fourBallRound(strokes(5), strokes(6));
+		// the tournament has been closed and committed after it was loaded
+		when(tournamentRepository.findStatusForUpdate(tournament.getId())).thenReturn(Tournament.STATUS_CLOSE);
+
+		assertThrows(GeneralException.class, () -> handler.addRound(tournament, round, 1L));
+		verify(tournamentRepository).findStatusForUpdate(tournament.getId());
+		verify(roundService, never()).getForPlayerRoundDetails(anyLong(), anyLong());
 	}
 
 	@DisplayName("Should close the tournament only when the teams are finalized")

@@ -83,11 +83,12 @@ public class TexasScrambleTournamentHandler extends TeamTournamentHandler {
 	@Override
 	protected void verifyRoundScores(Round round, List<Long> members) {
 
+		// the duplicated cards are rejected before the number of the holes is checked
+		var strokes = members.stream().map(playerId -> strokesPerHole(round, playerId)).toList();
 		verifyHolesEntered(round, members);
 
 		// the team plays one ball, so the strokes of all team players must be the same
-		var teamStrokes = members.stream().map(playerId -> strokesPerHole(round, playerId)).distinct().count();
-		if (teamStrokes > 1) {
+		if (strokes.stream().distinct().count() > 1) {
 			throw new RoundNotApplicableForTournamentException("the team players have different strokes in the round");
 		}
 	}

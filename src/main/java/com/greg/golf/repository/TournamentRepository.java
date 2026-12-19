@@ -25,4 +25,8 @@ public interface TournamentRepository extends JpaRepository<Tournament, Long> {
     @Query("SELECT t FROM Tournament t WHERE t.id = :id")
     Optional<Tournament> findByIdForUpdate(@Param("id") Long id);
 
+    // locks the tournament row and reads its current status, a plain entity read could return the state loaded earlier
+    @Query(value = "SELECT status FROM tournament WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Boolean findStatusForUpdate(@Param("id") Long id);
+
 }

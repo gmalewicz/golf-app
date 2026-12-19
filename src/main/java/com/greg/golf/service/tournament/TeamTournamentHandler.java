@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.greg.golf.entity.*;
 import com.greg.golf.entity.helpers.Common;
@@ -31,6 +32,9 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 	}
 
 	static final int TOURNAMENT_HOLES = 18;
+	private static final Set<Integer> HOLE_NUMBERS = IntStream.rangeClosed(1, TOURNAMENT_HOLES)
+			.boxed()
+			.collect(Collectors.toUnmodifiableSet());
 	private static final int TEAM_ON_BEHALF = 1;
 	static final int DEFAULT_MAX_PLAY_HCP = 54;
 
@@ -89,6 +93,17 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 	/** Calculates the result of the round for the team; the player rounds are in the order of the team members. */
 	protected abstract TeamRoundScore score(Tournament tournament, Round round, List<PlayerRound> playerRounds,
 			Map<Long, Float> whs);
+
+	/**
+	 * Tee shown on the tournament round: the tee of the first team member, as the single tee of a team that plays one
+	 * ball. A format with a tee per player returns null and keeps the tees in the player details.
+	 */
+	protected String roundTee(List<PlayerRound> playerRounds) {
+		return Optional.ofNullable(playerRounds.getFirst().getTeeId())
+				.flatMap(courseTeeRepository::findById)
+				.map(CourseTee::getTee)
+				.orElse(null);
+	}
 
 	/** Defaults and required fields of a new tournament of the format. */
 	protected abstract void applyNewTournamentDefaults(Tournament tournament);
@@ -180,7 +195,7 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 	public List<TournamentRound> addRound(Tournament tournament, Round round, Long subjectId) {
 
 		verifyOwner(tournament, "Attempt to add a round to the tournament by unauthorized user");
-		verifyOpen(tournament);
+		lockOpenTournament(tournament);
 		verifyFinalized(tournament);
 
 		if (!isRoundOfFormat(round)) {
@@ -224,8 +239,7 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 
 		var tournament = result.getTournament();
 		verifyOwner(tournament, "Attempt to delete tournament round by unauthorized user");
-		verifyOpen(tournament);
-		lockTournament(tournament);
+		lockOpenTournament(tournament);
 
 		if (!detachRound(result, roundId.longValue())) {
 			return;
@@ -302,7 +316,7 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 	public TournamentRound addTeamRoundOnBehalf(Tournament tournament, Long teamId, TeamRoundInput input) {
 
 		verifyOwner(tournament, "Attempt to add a team round on behalf by unauthorized user");
-		verifyOpen(tournament);
+		lockOpenTournament(tournament);
 		verifyFinalized(tournament);
 
 		var team = findTeam(tournament, teamId);
@@ -346,7 +360,7 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 			TeamRoundInput input) {
 
 		verifyOwner(tournament, "Attempt to update a team round on behalf by unauthorized user");
-		verifyOpen(tournament);
+		lockOpenTournament(tournament);
 		verifyFinalized(tournament);
 
 		var team = findTeam(tournament, teamId);
@@ -390,8 +404,6 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 
 	private TournamentRound addTeamRound(Tournament tournament, Round round, TournamentTeam team) {
 
-		lockTournament(tournament);
-
 		var members = memberIds(team);
 		verifyRoundScores(round, members);
 
@@ -408,11 +420,6 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 		var result = tournamentResultRepository.findByTournamentAndTeam(tournament, team)
 				.orElseGet(() -> tournamentResultRepository.save(buildEmptyResult(tournament, team)));
 
-		var tee = Optional.ofNullable(playerRounds.getFirst().getTeeId())
-				.flatMap(courseTeeRepository::findById)
-				.map(CourseTee::getTee)
-				.orElse(null);
-
 		var tournamentRound = new TournamentRound();
 		tournamentRound.setTournamentResult(result);
 		tournamentRound.setCourseName(round.getCourse().getName());
@@ -426,7 +433,7 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 		tournamentRound.setPlayingHcp(score.playingHcp());
 		tournamentRound.setCourseHcp(score.courseHcp());
 		tournamentRound.setHcp(score.index());
-		tournamentRound.setTee(tee);
+		tournamentRound.setTee(roundTee(playerRounds));
 		for (var player : score.players()) {
 			player.setTournamentRound(tournamentRound);
 			tournamentRound.getPlayers().add(player);
@@ -535,15 +542,17 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 		}
 	}
 
-	/** Throws when a member has no stroke entered for one of the 18 holes. */
+	/** Throws when a member has no stroke entered for one of the 18 holes or has more than one card for a hole. */
 	protected static void verifyHolesEntered(Round round, List<Long> members) {
 
 		members.forEach(playerId -> {
-			long playedHoles = round.getScoreCard()
+			var playedHoles = round.getScoreCard()
 					.stream()
 					.filter(scoreCard -> scoreCard.getPlayer().getId().equals(playerId) && scoreCard.getStroke() > 0)
-					.count();
-			if (playedHoles != TOURNAMENT_HOLES) {
+					.map(ScoreCard::getHole)
+					.toList();
+			if (playedHoles.size() != TOURNAMENT_HOLES
+					|| !new HashSet<>(playedHoles).equals(HOLE_NUMBERS)) {
 				throw new TooFewHolesForTournamentException();
 			}
 		});
@@ -615,9 +624,13 @@ abstract class TeamTournamentHandler implements TournamentTypeHandler {
 						.equals(new HashSet<>(memberIds(team)));
 	}
 
-	// serializes the changes of the tournament rounds and results, the lock is kept until the end of the transaction
-	private void lockTournament(Tournament tournament) {
-		tournamentRepository.findByIdForUpdate(tournament.getId());
+	// serializes the changes of the tournament rounds and results, the lock is kept until the end of the transaction;
+	// the status is checked under the lock, so a close committed after the tournament was loaded is not missed
+	private void lockOpenTournament(Tournament tournament) {
+		if (Boolean.TRUE.equals(tournamentRepository.findStatusForUpdate(tournament.getId()))) {
+			throw new GeneralException();
+		}
+		verifyOpen(tournament);
 	}
 
 	private static TournamentResult buildEmptyResult(Tournament tournament, TournamentTeam team) {

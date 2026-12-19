@@ -20,7 +20,7 @@
 			<column name="position" type="INT">
 				<constraints nullable="false" />
 			</column>
-			<column name="tee" type="VARCHAR(50)" />
+			<column name="tee" type="VARCHAR(100)" />
 			<column name="whs" type="REAL">
 				<constraints nullable="false" />
 			</column>

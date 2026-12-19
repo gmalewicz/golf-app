@@ -759,7 +759,8 @@ public class TournamentService {
     @Transactional
     public void closeTournament(Long tournamentId) {
 
-        var tournament = tournamentRepository.findById(tournamentId).orElseThrow();
+        // the lock serializes the close with adding and removing the rounds, which check the status under the same lock
+        var tournament = tournamentRepository.findByIdForUpdate(tournamentId).orElseThrow();
 
         // only tournament owner can do it
         RoleVerification.verifyPlayer(tournament.getPlayer().getId(), "Attempt to close tournament result by unauthorized user");
