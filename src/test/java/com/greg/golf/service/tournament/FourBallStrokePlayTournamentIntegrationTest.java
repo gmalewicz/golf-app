@@ -195,17 +195,7 @@ class FourBallStrokePlayTournamentIntegrationTest {
 		assertTrue(round1.getStrokes());
 		assertThat(round1.getStrokesNetto()).isLessThan(90);
 		assertEquals(0, round1.getPlayingHcp());
-
-		var details = round1.getPlayers();
-		assertThat(details).hasSize(2);
-		assertEquals(players.get(0), details.get(0).getPlayerId());
-		assertEquals(players.get(1), details.get(1).getPlayerId());
-		assertEquals(10f, details.get(0).getWhs());
-		assertEquals(20f, details.get(1).getWhs());
-		double unrounded = 10.0 * tee.getSr() / 113 + tee.getCr() - par;
-		assertEquals((int) Math.round(unrounded), details.get(0).getCourseHcp());
-		assertEquals((int) Math.round(unrounded * 0.85), details.get(0).getPlayingHcp());
-		assertEquals(tee.getTee(), details.get(0).getTee());
+		assertPlayerDetails(round1);
 		assertEquals(2, countPlayerDetails(round1));
 
 		var pickedUp = new ArrayList<>(Collections.nCopies(18, 5));
@@ -272,6 +262,20 @@ class FourBallStrokePlayTournamentIntegrationTest {
 		added.forEach(tournamentRound -> assertEquals(2, countPlayerDetails(tournamentRound)));
 		assertThat(tournamentService.getAllPossibleRoundsForTournament(tournamentId)).isEmpty();
 		assertThat(tournamentService.findAllTournamentsResults(tournamentId)).hasSize(2);
+	}
+
+	private void assertPlayerDetails(TournamentRound round) {
+
+		var details = round.getPlayers();
+		assertThat(details).hasSize(2);
+		assertEquals(players.get(0), details.get(0).getPlayerId());
+		assertEquals(players.get(1), details.get(1).getPlayerId());
+		assertEquals(10f, details.get(0).getWhs());
+		assertEquals(20f, details.get(1).getWhs());
+		double unrounded = 10.0 * tee.getSr() / 113 + tee.getCr() - par;
+		assertEquals((int) Math.round(unrounded), details.get(0).getCourseHcp());
+		assertEquals((int) Math.round(unrounded * 0.85), details.get(0).getPlayingHcp());
+		assertEquals(tee.getTee(), details.get(0).getTee());
 	}
 
 	private Tournament newTournament(float allowance) {

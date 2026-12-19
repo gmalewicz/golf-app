@@ -207,7 +207,8 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 
 		for (int hole = 0; hole < TOURNAMENT_HOLES; hole++) {
 			final int holeIdx = hole;
-			if (IntStream.range(0, strokes.length).anyMatch(player -> strokes[player][holeIdx] <= 0)) {
+			boolean allEntered = IntStream.range(0, strokes.length).allMatch(player -> strokes[player][holeIdx] > 0);
+			if (!allEntered) {
 				continue;
 			}
 
@@ -217,21 +218,26 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 					.toList();
 			if (counting.isEmpty()) {
 				strokeRound = false;
-				continue;
+			} else {
+				int bestPlayer = bestPlayer(counting, strokes, holeHcp, hole);
+				gross += strokes[bestPlayer][hole];
+				net += strokes[bestPlayer][hole] - holeHcp[bestPlayer][hole];
 			}
-
-			int bestPlayer = counting.getFirst();
-			for (int player : counting) {
-				int playerNet = strokes[player][hole] - holeHcp[player][hole];
-				int bestNet = strokes[bestPlayer][hole] - holeHcp[bestPlayer][hole];
-				if (playerNet < bestNet || (playerNet == bestNet && strokes[player][hole] < strokes[bestPlayer][hole])) {
-					bestPlayer = player;
-				}
-			}
-			gross += strokes[bestPlayer][hole];
-			net += strokes[bestPlayer][hole] - holeHcp[bestPlayer][hole];
 		}
 
 		return strokeRound ? new BestBallScore(gross, net, true) : new BestBallScore(0, 0, false);
+	}
+
+	private static int bestPlayer(List<Integer> counting, int[][] strokes, int[][] holeHcp, int hole) {
+
+		int bestPlayer = counting.getFirst();
+		for (int player : counting) {
+			int playerNet = strokes[player][hole] - holeHcp[player][hole];
+			int bestNet = strokes[bestPlayer][hole] - holeHcp[bestPlayer][hole];
+			if (playerNet < bestNet || (playerNet == bestNet && strokes[player][hole] < strokes[bestPlayer][hole])) {
+				bestPlayer = player;
+			}
+		}
+		return bestPlayer;
 	}
 }

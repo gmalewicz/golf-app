@@ -381,6 +381,25 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertEquals(0f, tournamentRound.getHcp());
 		assertEquals("tee50", tournamentRound.getTee());
 
+		var result = tournamentRound.getTournamentResult();
+		assertThat(result.getTeam().getTeamNumber()).isEqualTo(1);
+		assertThat(result.getPlayer()).isNull();
+		assertEquals(81, result.getStrokesNetto());
+		assertEquals(90, result.getStrokesBrutto());
+		assertEquals(1, result.getPlayedRounds());
+		assertEquals(1, result.getStrokeRounds());
+		assertEquals(TOURNAMENT_ID, playerRounds.get(1L).getTournamentId());
+		assertEquals(TOURNAMENT_ID, playerRounds.get(2L).getTournamentId());
+	}
+
+	@DisplayName("Should store the details of the team players with the added round")
+	@Test
+	void addRoundStoresPlayerDetailsTest() {
+
+		var round = fourBallRound(strokes(5), strokes(6));
+
+		var tournamentRound = handler.addRound(tournament, round, 2L).getFirst();
+
 		assertThat(tournamentRound.getPlayers()).hasSize(2);
 		var first = tournamentRound.getPlayers().get(0);
 		var second = tournamentRound.getPlayers().get(1);
@@ -397,16 +416,6 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertEquals(20, second.getCourseHcp());
 		assertEquals(17, second.getPlayingHcp());
 		assertEquals("tee51", second.getTee());
-
-		var result = tournamentRound.getTournamentResult();
-		assertThat(result.getTeam().getTeamNumber()).isEqualTo(1);
-		assertThat(result.getPlayer()).isNull();
-		assertEquals(81, result.getStrokesNetto());
-		assertEquals(90, result.getStrokesBrutto());
-		assertEquals(1, result.getPlayedRounds());
-		assertEquals(1, result.getStrokeRounds());
-		assertEquals(TOURNAMENT_ID, playerRounds.get(1L).getTournamentId());
-		assertEquals(TOURNAMENT_ID, playerRounds.get(2L).getTournamentId());
 	}
 
 	@DisplayName("Should use the tee of each player and the tournament allowance, not the allowance of the round")
