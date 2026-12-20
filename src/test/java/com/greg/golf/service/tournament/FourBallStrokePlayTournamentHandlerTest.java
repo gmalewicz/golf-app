@@ -149,6 +149,9 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertEquals(Common.FOUR_BALL_STROKE_PLAY_FORMAT, handler.roundFormat());
 		assertTrue(handler.supportsTeams());
 		assertThat(handler.allowedTeamSizes(tournament)).containsExactly(2);
+		tournament.setTeamSizeMode(TeamSizeMode.MIXED.getCode());
+		assertThat(handler.allowedTeamSizes(tournament)).containsExactlyInAnyOrder(2, 3);
+		tournament.setTeamSizeMode(TeamSizeMode.TWO.getCode());
 		assertThat(handler.supportedNotificationSorts()).containsExactly(5);
 		assertEquals("TournamentTeamResultsTemplate.html", handler.notificationTemplate());
 	}
@@ -301,7 +304,7 @@ class FourBallStrokePlayTournamentHandlerTest {
 		assertTrue(best.strokes());
 	}
 
-	@DisplayName("Should accept the allowances 100%, 90% and 85% only and fix the team size and the max playing HCP")
+	@DisplayName("Should accept the allowances 100%, 90% and 85% only, keep the team size and fix the max playing HCP")
 	@Test
 	void validateNewTest() {
 
@@ -315,16 +318,21 @@ class FourBallStrokePlayTournamentHandlerTest {
 			handler.validateNew(newTournament);
 
 			assertEquals(allowance, newTournament.getPlayHcpMultiplayer());
-			assertEquals(TeamSizeMode.TWO.getCode(), newTournament.getTeamSizeMode());
+			assertEquals(TeamSizeMode.MIXED.getCode(), newTournament.getTeamSizeMode());
 			assertEquals(54, newTournament.getMaxPlayHcp());
 			assertFalse(newTournament.getTeamsFinalized());
 		}
 
-		// the team size selection is not used for this type
+		// teams of 2 players when the team size is not provided
 		var withoutMode = new Tournament();
 		withoutMode.setPlayHcpMultiplayer(0.9f);
 		handler.validateNew(withoutMode);
 		assertEquals(TeamSizeMode.TWO.getCode(), withoutMode.getTeamSizeMode());
+
+		var invalidMode = new Tournament();
+		invalidMode.setPlayHcpMultiplayer(0.9f);
+		invalidMode.setTeamSizeMode(9);
+		assertThrows(InvalidTeamsException.class, () -> handler.validateNew(invalidMode));
 
 		for (var allowance : new Float[] {0.75f, 0.8f, 0f, 1.1f, null}) {
 			var invalid = new Tournament();
