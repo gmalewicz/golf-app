@@ -150,7 +150,7 @@ class FourBallStrokePlayTournamentIntegrationTest {
 		SecurityContextHolder.clearContext();
 	}
 
-	@DisplayName("Should store the allowance and fix the team size and the max playing HCP, rejecting other allowances")
+	@DisplayName("Should store the allowance and the team size and fix the max playing HCP, rejecting other allowances")
 	@Test
 	void createTournamentTest() {
 
@@ -289,7 +289,7 @@ class FourBallStrokePlayTournamentIntegrationTest {
 		tournament.setCanUpdateHcp(true);
 		tournament.setPlayer(playerRepository.findById(OWNER).orElseThrow());
 		tournament.setType(TournamentType.FOUR_BALL_STROKE_PLAY.getCode());
-		tournament.setTeamSizeMode(TeamSizeMode.THREE.getCode());
+		tournament.setTeamSizeMode(TeamSizeMode.TWO.getCode());
 		return tournament;
 	}
 

@@ -18,7 +18,8 @@ import com.greg.golf.service.CourseService;
 import com.greg.golf.service.RoundService;
 
 /**
- * Four Ball Stroke Play tournament (CR-09): one result per team of 2 players defined in the tournament. The net
+ * Four Ball Stroke Play tournament (CR-09): one result per team of 2 or 3 players (the team size mode of the
+ * tournament) defined in the tournament. The net
  * result of a team in a round is the sum of the better net scores of the team players on the holes (CR-06), the
  * playing handicap of a player is the unrounded course handicap multiplied by the allowance of the tournament.
  */
@@ -71,13 +72,15 @@ public class FourBallStrokePlayTournamentHandler extends TeamTournamentHandler {
 		if (allowance == null || ALLOWANCES.stream().noneMatch(allowed -> Math.abs(allowed - allowance) < ALLOWANCE_TOLERANCE)) {
 			throw new IllegalArgumentException("The handicap allowance must be 100%, 90% or 85%");
 		}
-		tournament.setTeamSizeMode(TeamSizeMode.TWO.getCode());
+		// a tournament created without the team size has teams of 2 players
+		var teamSizeMode = tournament.getTeamSizeMode() == null ? TeamSizeMode.TWO : TeamSizeMode.fromCode(tournament.getTeamSizeMode());
+		tournament.setTeamSizeMode(teamSizeMode.getCode());
 		tournament.setMaxPlayHcp(DEFAULT_MAX_PLAY_HCP);
 	}
 
 	@Override
 	public Set<Integer> allowedTeamSizes(Tournament tournament) {
-		return Set.of(2);
+		return TeamSizeMode.fromCode(tournament.getTeamSizeMode()).getAllowedSizes();
 	}
 
 	@Override
