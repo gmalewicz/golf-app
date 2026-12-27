@@ -4,11 +4,13 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 
 import com.greg.golf.error.*;
+import com.greg.golf.ratelimit.RateLimitResponseWriter;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -63,15 +65,6 @@ public class ApiExceptionHandler {
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 
-	@ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
-	@ExceptionHandler(SendingMailFailureException.class)
-	public ResponseEntity<ApiErrorResponse> handleApiException(SendingMailFailureException ex) {
-
-		String message = getLocalizedMessage("error-5", null);
-		var response = new ApiErrorResponse("5", message);
-		return new ResponseEntity<>(response, HttpStatus.METHOD_NOT_ALLOWED);
-	}
-	
 	@ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
 	@ExceptionHandler(NoSuchElementException.class)
 	public ResponseEntity<ApiErrorResponse> handleApiException(NoSuchElementException ex) {
@@ -346,6 +339,16 @@ public class ApiExceptionHandler {
 		String message = getLocalizedMessage("error-36", null);
 		var response = new ApiErrorResponse("36", message);
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+	@ExceptionHandler(RateLimitExceededException.class)
+	public ResponseEntity<ApiErrorResponse> handleApiException(RateLimitExceededException ex) {
+
+		String retryAfter = String.valueOf(ex.getRetryAfterSeconds());
+		String message = getLocalizedMessage(RateLimitResponseWriter.MESSAGE_KEY, new Object[]{retryAfter});
+		var response = new ApiErrorResponse(RateLimitResponseWriter.ERROR_CODE, message);
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, retryAfter).body(response);
 	}
 
 	private String getLocalizedMessage(String translationKey, Object[] args)

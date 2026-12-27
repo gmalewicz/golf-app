@@ -1,5 +1,12 @@
 package com.greg.golf.security;
 
+import com.greg.golf.configurationproperties.Oauth2Config;
+import com.greg.golf.ratelimit.ClientKeyResolver;
+import com.greg.golf.ratelimit.IpRateLimitFilter;
+import com.greg.golf.ratelimit.RateLimitConfiguration;
+import com.greg.golf.ratelimit.RateLimitResponseWriter;
+import com.greg.golf.ratelimit.RateLimitService;
+import com.greg.golf.ratelimit.UserRateLimitFilter;
 import com.greg.golf.security.oauth.GolfAuthenticationFailureHandler;
 import com.greg.golf.security.oauth.GolfAuthenticationSuccessHandler;
 import com.greg.golf.security.oauth.GolfOAuth2UserService;
@@ -9,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -16,6 +24,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -33,6 +42,7 @@ import lombok.Setter;
 @EnableCaching
 @EnableWebSecurity
 @EnableMethodSecurity( securedEnabled = true)
+@Import(RateLimitConfiguration.class)
 public class WebSecurityConfiguration implements WebMvcConfigurer {
 
 	@Getter @Setter private String allowedOrigins;
@@ -48,7 +58,16 @@ public class WebSecurityConfiguration implements WebMvcConfigurer {
 										   @Autowired JwtRequestFilter jwtRequestFilter,
 										   @Autowired GolfOAuth2UserService oauth2UserService,
 										   @Autowired GolfAuthenticationSuccessHandler golfAuthenticationSuccessHandler,
-										   @Autowired GolfAuthenticationFailureHandler golfAuthenticationFailureHandler) {
+										   @Autowired GolfAuthenticationFailureHandler golfAuthenticationFailureHandler,
+										   @Autowired RateLimitService rateLimitService,
+										   @Autowired ClientKeyResolver clientKeyResolver,
+										   @Autowired RateLimitResponseWriter rateLimitResponseWriter,
+										   @Autowired Oauth2Config oauth2Config) {
+
+		// must precede the OAuth2 filters, which answer social login requests without calling the rest of the chain
+		httpSecurity.addFilterBefore(
+				new IpRateLimitFilter(rateLimitService, clientKeyResolver, rateLimitResponseWriter, oauth2Config),
+				OAuth2AuthorizationRequestRedirectFilter.class);
 
 		// Add a filter to validate the tokens with every request
 		httpSecurity
@@ -104,6 +123,10 @@ public class WebSecurityConfiguration implements WebMvcConfigurer {
 
 		// re-seed the XSRF-TOKEN cookie on every response so an evicted cookie cannot cause a 403
 		httpSecurity.addFilterAfter(new CsrfCookieFilter(), UsernamePasswordAuthenticationFilter.class);
+
+		// needs the user id set by jwtRequestFilter
+		httpSecurity.addFilterAfter(new UserRateLimitFilter(rateLimitService, rateLimitResponseWriter),
+				UsernamePasswordAuthenticationFilter.class);
 
 		return httpSecurity.build();
 	}

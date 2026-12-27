@@ -65,14 +65,6 @@ class ApiExceptionHandlerTest {
 		Assertions.assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 	}
 
-	@DisplayName("Should throw SendingMailFailureException")
-	@Test
-	void SendingMailFailureExceptionTest() {
-
-		ResponseEntity<ApiErrorResponse>  response = apiExceptionHandler.handleApiException(new SendingMailFailureException());
-		Assertions.assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
-	}
-
 	@DisplayName("Should throw NoSuchElementException")
 	@Test
 	void NoSuchElementExceptionTest() {
@@ -215,6 +207,15 @@ class ApiExceptionHandlerTest {
 
 		ResponseEntity<ApiErrorResponse>  response = apiExceptionHandler.handleApiException(new LeagueClosedException());
 		Assertions.assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
+	}
+
+	@DisplayName("Should return 429 with the waiting time for RateLimitExceededException")
+	@Test
+	void RateLimitExceededExceptionTest() {
+
+		ResponseEntity<ApiErrorResponse>  response = apiExceptionHandler.handleApiException(new RateLimitExceededException(42));
+		Assertions.assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+		Assertions.assertEquals("42", response.getHeaders().getFirst("Retry-After"));
 	}
 
 	@DisplayName("Should throw TeeAlreadyExistsException")

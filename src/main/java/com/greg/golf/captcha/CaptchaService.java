@@ -17,8 +17,8 @@ import com.greg.golf.error.ReCaptchaUnavailableException;
 public class CaptchaService extends AbstractCaptchaService {
 
 	public CaptchaService(HttpServletRequest request, CaptchaSettings captchaSettings,
-						  ReCaptchaAttemptService reCaptchaAttemptService, 						  @Lazy RestClient restClient) {
-						  		super(request, captchaSettings, reCaptchaAttemptService, restClient);
+						  @Lazy RestClient restClient) {
+						  		super(request, captchaSettings, restClient);
 	}
 
 	@Override
@@ -29,7 +29,7 @@ public class CaptchaService extends AbstractCaptchaService {
 
 		if (allowedOrigins.equals(request.getServerName())) {
 			 verifyUri = URI
-					.create(String.format(RECAPTCHA_URL_TEMPLATE, getReCaptchaSecret(), response, getClientIP()));
+					.create(String.format(RECAPTCHA_URL_TEMPLATE, getReCaptchaSecret(), response, request.getRemoteAddr()));
 		} else {
 			throw new ReCaptchaInvalidException("Attempt to validate recaptcha from unauthorized site");
 		}
@@ -44,9 +44,6 @@ public class CaptchaService extends AbstractCaptchaService {
 
 			if (!googleResponse.isSuccess()) {
 				log.warn("Google's response failed");
-				if (googleResponse.hasClientError()) {
-					reCaptchaAttemptService.reCaptchaFailed(getClientIP());
-				}
 				throw new ReCaptchaInvalidException("reCaptcha was not successfully validated");
 			}
 			log.debug("Google's response: {} ", googleResponse);
@@ -54,6 +51,5 @@ public class CaptchaService extends AbstractCaptchaService {
 			throw new ReCaptchaUnavailableException("Registration unavailable at this time.  Please try again later.",
 					rce);
 		}
-		reCaptchaAttemptService.reCaptchaSucceeded(getClientIP());
 	}
 }

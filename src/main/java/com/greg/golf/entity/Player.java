@@ -82,11 +82,6 @@ public class Player implements Comparable<Player> {
 	@EqualsAndHashCode.Exclude
 	@ToString.Exclude
 	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "player")
-	private List<Game> game;
-
-	@EqualsAndHashCode.Exclude
-	@ToString.Exclude
-	@OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, mappedBy = "player")
 	private List<TournamentResult> tournamentResult;
 
 	@EqualsAndHashCode.Exclude

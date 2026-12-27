@@ -2,6 +2,7 @@ package com.greg.golf.controller;
 
 import com.greg.golf.controller.dto.*;
 import com.greg.golf.entity.helpers.Common;
+import com.greg.golf.ratelimit.LoginRateLimiter;
 import com.greg.golf.security.JwtRequestFilter;
 import com.greg.golf.security.JwtTokenUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,10 +38,12 @@ public class AccessController extends BaseController {
 	private final PlayerService playerService;
 	private final JwtTokenUtil jwtTokenUtil;
 	private final PzgHandicapService pzgHandicapService;
+	private final LoginRateLimiter loginRateLimiter;
 
 	public AccessController(ModelMapper modelMapper, PlayerService playerService, JwtTokenUtil jwtTokenUtil,
-			PzgHandicapService pzgHandicapService) {
+			PzgHandicapService pzgHandicapService, LoginRateLimiter loginRateLimiter) {
 		super(modelMapper);
+		this.loginRateLimiter = loginRateLimiter;
 		this.pzgHandicapService = pzgHandicapService;
 		this.playerService = playerService;
 		this.jwtTokenUtil = jwtTokenUtil;
@@ -49,12 +52,13 @@ public class AccessController extends BaseController {
 	@Tag(name = "Access API")
 	@Operation(summary = "Authenticate player with given nick name and password. WHS is not relevant.")
 	@PostMapping(value = "/rest/Authenticate")
-	public ResponseEntity<PlayerDto> authenticatePlayer( @Valid
+	public ResponseEntity<PlayerDto> authenticatePlayer(HttpServletRequest request, @Valid
 			@Parameter(description = "Player DTO object", required = true) @RequestBody PlayerCredentialsDto playerCredentialsDto) {
 
         log.info("trying to authenticate player: {} with password *****", playerCredentialsDto.getNick());
 
-		GolfUserDetails userDetails = playerService.authenticatePlayer(modelMapper.map(playerCredentialsDto, Player.class));
+		GolfUserDetails userDetails = loginRateLimiter.limit(request, playerCredentialsDto.getNick(),
+				() -> playerService.authenticatePlayer(modelMapper.map(playerCredentialsDto, Player.class)));
 
 		var responseHeaders = new HttpHeaders();
 

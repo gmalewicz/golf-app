@@ -6,7 +6,6 @@ import com.greg.golf.entity.*;
 import com.greg.golf.error.*;
 import com.greg.golf.repository.*;
 import com.greg.golf.service.helpers.RoleVerification;
-import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -40,7 +39,7 @@ public class LeagueService {
 
     private final PlayerService playerService;
 
-    private final EmailServiceImpl emailServiceImpl;
+    private final NotificationMailer notificationMailer;
 
     private final TemplateEngine templateEngine;
 
@@ -235,12 +234,8 @@ public class LeagueService {
 
                 String body = templateEngine.process("LeagueResultsTemplate.html", context);
 
-                try {
-                    emailServiceImpl.sendEmail(recipients.toArray(new String[0]), "Tournament results updated - " + league.orElseThrow().getName(), body);
-                    sentNotifications++;
-                } catch (MessagingException e) {
-                    throw new GeneralException();
-                }
+                notificationMailer.send(recipients, "Tournament results updated - " + league.orElseThrow().getName(), body);
+                sentNotifications++;
             }
         }
         return sentNotifications;

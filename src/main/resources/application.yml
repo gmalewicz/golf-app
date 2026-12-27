@@ -46,9 +46,9 @@ spring:
   jpa:
     open-in-view: true
     show_sql: true
-jwt:
-  secret: golfBackendSecretLongEnoughPassword123456789012345678901234567890
-  refresh: golfBackendSecretLongEnoughRefreshPassword123456789012345678901234567890
+server:
+  # the client IP comes from X-Forwarded-For set by a trusted proxy, per-IP limits depend on it
+  forward-headers-strategy: native
 springdoc:
   swagger-ui:
     path: /api/swagger-ui.html
@@ -74,11 +74,85 @@ player:
 pzg:
   enabled: false
   url: https://eagle.polski.golf
+  # same server as eagle2.pzgolf.pl, whose certificate has expired
+  publicUrl: https://eagle.polski.golf
   loginPath: /api/_account1/auth/login
   profilePath: /api/_account1/member/get_profile?id={id}
   username: replace_it
   password: replace_it
   timeoutMs: 3000
+# Tokens are refilled continuously: 5 per 15m means one new attempt every 3 minutes.
+# Mode OFF, SHADOW (log only) or ENFORCE, can be overridden per policy, for example
+# rate-limit.policies.login-nick.mode: ENFORCE
+rate-limit:
+  mode: SHADOW
+  policies:
+    login-ip:
+      limits:
+        - capacity: 30
+          period: 1m
+    # failed logins only
+    login-ip-nick:
+      limits:
+        - capacity: 5
+          period: 15m
+    login-nick:
+      limits:
+        - capacity: 30
+          period: 1h
+    register-ip:
+      limits:
+        - capacity: 20
+          period: 1h
+    # one social login takes two requests
+    oauth-ip:
+      limits:
+        - capacity: 60
+          period: 1m
+    refresh-ip:
+      limits:
+        - capacity: 120
+          period: 1m
+    api-ip:
+      limits:
+        - capacity: 600
+          period: 1m
+    api-user:
+      limits:
+        - capacity: 300
+          period: 1m
+    search-user:
+      limits:
+        - capacity: 60
+          period: 1m
+    # sent notifications
+    email-user:
+      limits:
+        - capacity: 5
+          period: 1h
+        - capacity: 20
+          period: 1d
+    # recipients, keep it below the daily limit of the mail account
+    email-global:
+      limits:
+        - capacity: 200
+          period: 1d
+    # sized for a tournament with 1000 players, one scorecard request per player
+    pzg-user:
+      limits:
+        - capacity: 1200
+          period: 10m
+    pzg-outbound:
+      limits:
+        - capacity: 150
+          refill: 20
+          period: 1s
+    # never blocks, the client does not resend rejected scores
+    ws-user:
+      limits:
+        - capacity: 20
+          refill: 5
+          period: 1s
 tournament:
   pageSize: 10
 league:
@@ -106,6 +180,10 @@ spring:
     show_sql: true
   liquibase:
     change-log: classpath:/db/dbChangeLog-prod.xml
+# Local development only. Every other environment has to provide its own jwt.secret and jwt.refresh.
+jwt:
+  secret: golfBackendSecretLongEnoughPassword123456789012345678901234567890
+  refresh: golfBackendSecretLongEnoughRefreshPassword123456789012345678901234567890
 springdoc:
   api-docs:
     enabled: true
