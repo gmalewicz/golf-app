@@ -46,9 +46,6 @@ spring:
   jpa:
     open-in-view: true
     show_sql: true
-jwt:
-  secret: golfBackendSecretLongEnoughPassword123456789012345678901234567890
-  refresh: golfBackendSecretLongEnoughRefreshPassword123456789012345678901234567890
 server:
   # the client IP comes from X-Forwarded-For set by a trusted proxy, per-IP limits depend on it
   forward-headers-strategy: native
@@ -183,6 +180,10 @@ spring:
     show_sql: true
   liquibase:
     change-log: classpath:/db/dbChangeLog-prod.xml
+# Local development only. Every other environment has to provide its own jwt.secret and jwt.refresh.
+jwt:
+  secret: golfBackendSecretLongEnoughPassword123456789012345678901234567890
+  refresh: golfBackendSecretLongEnoughRefreshPassword123456789012345678901234567890
 springdoc:
   api-docs:
     enabled: true
