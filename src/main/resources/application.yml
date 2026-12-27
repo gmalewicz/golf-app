@@ -77,7 +77,8 @@ player:
 pzg:
   enabled: false
   url: https://eagle.polski.golf
-  publicUrl: https://eagle2.pzgolf.pl
+  # same server as eagle2.pzgolf.pl, whose certificate has expired
+  publicUrl: https://eagle.polski.golf
   loginPath: /api/_account1/auth/login
   profilePath: /api/_account1/member/get_profile?id={id}
   username: replace_it
