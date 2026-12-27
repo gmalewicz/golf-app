@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import com.greg.golf.configurationproperties.RateLimitProperties.Mode;
 import com.greg.golf.error.RateLimitExceededException;
@@ -44,15 +45,18 @@ class LoginRateLimiterTest {
 	}
 
 	private void failedLogin(String ip, String nick) {
-		assertThrows(BadCredentialsException.class, () -> limiter.limit(from(ip), nick, () -> {
+		var request = from(ip);
+		Supplier<String> login = () -> {
 			passwordChecks.incrementAndGet();
 			throw new BadCredentialsException("");
-		}));
+		};
+		assertThrows(BadCredentialsException.class, () -> limiter.limit(request, nick, login));
 	}
 
 	private void blocked(String ip, String nick) {
+		var request = from(ip);
 		assertThrows(RateLimitExceededException.class,
-				() -> limiter.limit(from(ip), nick, passwordChecks::incrementAndGet));
+				() -> limiter.limit(request, nick, passwordChecks::incrementAndGet));
 	}
 
 	@DisplayName("Should block after five failures for the same IP and nickname only")
@@ -89,10 +93,12 @@ class LoginRateLimiterTest {
 	@Test
 	void technicalErrorIsRefundedTest() {
 
+		var request = from(IP);
+		Supplier<String> login = () -> {
+			throw new IllegalStateException();
+		};
 		for (int i = 0; i < 20; i++) {
-			assertThrows(IllegalStateException.class, () -> limiter.limit(from(IP), "golfer", () -> {
-				throw new IllegalStateException();
-			}));
+			assertThrows(IllegalStateException.class, () -> limiter.limit(request, "golfer", login));
 		}
 		assertDoesNotThrow(() -> limiter.limit(from(IP), "golfer", () -> "ok"));
 	}

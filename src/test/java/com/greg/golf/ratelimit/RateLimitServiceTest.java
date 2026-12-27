@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.greg.golf.configurationproperties.RateLimitProperties;
 import com.greg.golf.configurationproperties.RateLimitProperties.Mode;
 import com.greg.golf.error.RateLimitExceededException;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ class RateLimitServiceTest {
 	}
 
 	private double rejected() {
-		return meterRegistry.find("ratelimit.rejected").counters().stream().mapToDouble(c -> c.count()).sum();
+		return meterRegistry.find("ratelimit.rejected").counters().stream().mapToDouble(Counter::count).sum();
 	}
 
 	@DisplayName("Should reject above the limit with the waiting time and accept again after it")
@@ -123,7 +124,8 @@ class RateLimitServiceTest {
 		service.takeWaiting(permit, Duration.ofSeconds(5));
 		assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() >= 100);
 
-		assertThrows(RateLimitExceededException.class, () -> service.takeWaiting(permit, Duration.ofMillis(1)));
+		var tooShort = Duration.ofMillis(1);
+		assertThrows(RateLimitExceededException.class, () -> service.takeWaiting(permit, tooShort));
 	}
 
 	@DisplayName("Should configure every policy in application.yml and accept overrides from the ConfigMap")
