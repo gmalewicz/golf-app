@@ -43,7 +43,7 @@ class LoginRateLimiterTest {
 		return request;
 	}
 
-	private void wrongPassword(String ip, String nick) {
+	private void failedLogin(String ip, String nick) {
 		assertThrows(BadCredentialsException.class, () -> limiter.limit(from(ip), nick, () -> {
 			passwordChecks.incrementAndGet();
 			throw new BadCredentialsException("");
@@ -60,7 +60,7 @@ class LoginRateLimiterTest {
 	void blocksIpAndNickTest() {
 
 		for (var nick : new String[] { "golfer", "GOLFER", " golfer", "Golfer ", "golfer" }) {
-			wrongPassword(IP, nick);
+			failedLogin(IP, nick);
 		}
 		blocked(IP, "golfer");
 		assertEquals(5, passwordChecks.get());
@@ -74,12 +74,12 @@ class LoginRateLimiterTest {
 	void successResetsOnlyIpAndNickTest() {
 
 		for (int i = 0; i < 4; i++) {
-			wrongPassword(IP, "golfer");
+			failedLogin(IP, "golfer");
 		}
 		limiter.limit(from(IP), "golfer", () -> "ok");
 
 		for (int i = 0; i < 4; i++) {
-			wrongPassword(IP, "golfer");
+			failedLogin(IP, "golfer");
 		}
 		// eight failures for the nickname in total, so another address is blocked as well
 		blocked("203.0.113.8", "golfer");
@@ -102,7 +102,7 @@ class LoginRateLimiterTest {
 	void privateAddressUsesOnlyNickTest() {
 
 		for (int i = 0; i < 8; i++) {
-			wrongPassword("10.244.0.5", "golfer");
+			failedLogin("10.244.0.5", "golfer");
 		}
 		blocked("10.244.0.5", "golfer");
 		assertDoesNotThrow(() -> limiter.limit(from("10.244.0.5"), "other", () -> "ok"));
