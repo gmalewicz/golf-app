@@ -1,5 +1,6 @@
 package com.greg.golf.controller;
 
+import java.security.Principal;
 import java.util.List;
 
 import jakarta.validation.Valid;
@@ -21,6 +22,8 @@ import com.greg.golf.controller.dto.OnlineScoreCardDto;
 import com.greg.golf.controller.dto.PlayerDto;
 import com.greg.golf.entity.OnlineRound;
 import com.greg.golf.entity.OnlineScoreCard;
+import com.greg.golf.ratelimit.RateLimitPolicy;
+import com.greg.golf.ratelimit.RateLimitService;
 import com.greg.golf.service.OnlineRoundService;
 import com.greg.golf.service.PlayerService;
 
@@ -35,21 +38,26 @@ public class OnlineScoreCardController extends BaseController {
 	private final OnlineRoundService onlineRoundService;
 	private final PlayerService playerService;
 	private final SimpMessagingTemplate template;
+	private final RateLimitService rateLimitService;
 
 
 	public OnlineScoreCardController(ModelMapper modelMapper, OnlineRoundService onlineRoundService,
-			PlayerService playerService, SimpMessagingTemplate template) {
+			PlayerService playerService, SimpMessagingTemplate template, RateLimitService rateLimitService) {
 		super(modelMapper);
 		this.onlineRoundService = onlineRoundService;
 		this.playerService = playerService;
 		this.template = template;
+		this.rateLimitService = rateLimitService;
 	}
 
 	@MessageMapping("/hole")
 	@SendTo("/topic")
-	public OnlineScoreCardDto send(OnlineScoreCardDto onlineScoreCardDto) {
+	public OnlineScoreCardDto send(OnlineScoreCardDto onlineScoreCardDto, Principal principal) {
 
         log.info("Received s -  {}", onlineScoreCardDto);
+
+		// only logs, a score must never be rejected
+		rateLimitService.takeAll(List.of(RateLimitPolicy.WS_USER.permit(principal.getName(), "user=" + principal.getName())));
 
 		var onlineScoreCard = modelMapper.map(onlineScoreCardDto, OnlineScoreCard.class);
 

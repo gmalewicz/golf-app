@@ -220,7 +220,7 @@ class OnlineScoreCardControllerTest {
 		when(onlineRoundService.saveOnlineScoreCard(any())).thenReturn(new OnlineScoreCard());
 		
 		
-		Assertions.assertNull(onlineScoreCardController.send(onlineScorecardDto));
+		Assertions.assertNull(onlineScoreCardController.send(onlineScorecardDto, () -> "1"));
 
 	}
 

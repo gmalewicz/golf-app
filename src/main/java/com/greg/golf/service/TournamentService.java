@@ -12,7 +12,6 @@ import com.greg.golf.entity.helpers.Common;
 import com.greg.golf.error.*;
 import com.greg.golf.repository.*;
 import com.greg.golf.service.helpers.RoleVerification;
-import jakarta.mail.MessagingException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
@@ -56,7 +55,7 @@ public class TournamentService {
     private final PlayerRepository playerRepository;
     private final TournamentPlayerRepository tournamentPlayerRepository;
     private final TournamentNotificationRepository tournamentNotificationRepository;
-    private final EmailServiceImpl emailServiceImpl;
+    private final NotificationMailer notificationMailer;
     private final TemplateEngine templateEngine;
     private final PlayerService playerService;
     private final CourseTeeRepository courseTeeRepository;
@@ -950,13 +949,9 @@ public class TournamentService {
 
                 String body = templateEngine.process(handler.notificationTemplate(), context);
 
-                try {
-                    log.info("Number of notifications for sending: {}", recipients.size());
-                    emailServiceImpl.sendEmail(recipients.toArray(new String[0]), "Tournament results updated - " + tournament.orElseThrow().getName(), body);
-                    sentNotifications = recipients.size();
-                } catch (MessagingException e) {
-                    throw new GeneralException();
-                }
+                log.info("Number of notifications for sending: {}", recipients.size());
+                notificationMailer.send(recipients, "Tournament results updated - " + tournament.orElseThrow().getName(), body);
+                sentNotifications = recipients.size();
             }
         }
         return sentNotifications;

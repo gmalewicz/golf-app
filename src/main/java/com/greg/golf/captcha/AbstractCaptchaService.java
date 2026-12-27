@@ -22,7 +22,6 @@ public abstract class AbstractCaptchaService implements ICaptchaService{
     
     protected final HttpServletRequest request;
     protected final CaptchaSettings captchaSettings;
-    protected final ReCaptchaAttemptService reCaptchaAttemptService;
     protected final RestClient restClient;
 
     @Getter
@@ -30,11 +29,10 @@ public abstract class AbstractCaptchaService implements ICaptchaService{
     protected String allowedOrigins;
 
     protected AbstractCaptchaService(HttpServletRequest request, CaptchaSettings captchaSettings,
-    		ReCaptchaAttemptService reCaptchaAttemptService, RestClient restClient) {
+    		RestClient restClient) {
 		super();
 		this.request = request;
 		this.captchaSettings = captchaSettings;
-		this.reCaptchaAttemptService = reCaptchaAttemptService;
     				this.restClient = restClient;
 	}
 
@@ -58,10 +56,6 @@ public abstract class AbstractCaptchaService implements ICaptchaService{
     protected void securityCheck(final String response) {
         log.debug("Attempting to validate response {}", response);
 
-        if (reCaptchaAttemptService.isBlocked(getClientIP())) {
-            throw new ReCaptchaInvalidException("Client exceeded maximum number of failed attempts");
-        }
-
         if (!responseSanityCheck(response)) {
             throw new ReCaptchaInvalidException("Response contains invalid characters");
         }
@@ -69,15 +63,5 @@ public abstract class AbstractCaptchaService implements ICaptchaService{
 
     protected boolean responseSanityCheck(final String response) {
         return StringUtils.hasLength(response) && RESPONSE_PATTERN.matcher(response).matches();
-    }
-
-    protected String getClientIP() {
-
-        String xfHeader = request.getHeader("X-Forwarded-For");
-
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
     }
 }

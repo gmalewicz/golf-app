@@ -14,6 +14,9 @@ public class PzgConfig {
 
 	private String url;
 
+	// public tournament service, used for logged-in users regardless of enabled
+	private String publicUrl;
+
 	// path of the login endpoint, relative to url
 	private String loginPath;
 

@@ -75,6 +75,7 @@ dependencies {
 
     implementation 'org.postgresql:postgresql'
     implementation 'com.google.guava:guava:33.8.0-jre'
+    implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
     implementation 'org.modelmapper:modelmapper:3.2.8'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
 
