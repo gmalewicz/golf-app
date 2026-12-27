@@ -64,15 +64,6 @@ public class ApiExceptionHandler {
 	}
 
 	@ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
-	@ExceptionHandler(SendingMailFailureException.class)
-	public ResponseEntity<ApiErrorResponse> handleApiException(SendingMailFailureException ex) {
-
-		String message = getLocalizedMessage("error-5", null);
-		var response = new ApiErrorResponse("5", message);
-		return new ResponseEntity<>(response, HttpStatus.METHOD_NOT_ALLOWED);
-	}
-	
-	@ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
 	@ExceptionHandler(NoSuchElementException.class)
 	public ResponseEntity<ApiErrorResponse> handleApiException(NoSuchElementException ex) {
 

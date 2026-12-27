@@ -34,22 +34,6 @@ public final class UtcInstantJson {
 	private static final DateTimeFormatter DATE = lenientPattern(DATE_PATTERN);
 	private static final DateTimeFormatter DATE_TIME = lenientPattern(DATE_TIME_PATTERN);
 
-	private static final DateTimeFormatter ISO_PRINTER = DateTimeFormatter
-			.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.ROOT).withZone(ZoneOffset.UTC);
-
-	// ISO date with optional time and optional offset ("Z", "+02", "+0200" or "+02:00")
-	private static final DateTimeFormatter ISO_PARSER = new DateTimeFormatterBuilder()
-			.append(DateTimeFormatter.ISO_LOCAL_DATE)
-			.optionalStart()
-			.appendLiteral('T')
-			.append(DateTimeFormatter.ISO_LOCAL_TIME)
-			.optionalStart()
-			.parseLenient()
-			.appendOffset("+HH:MM", "Z")
-			.optionalEnd()
-			.optionalEnd()
-			.toFormatter(Locale.ROOT);
-
 	private UtcInstantJson() {
 	}
 
@@ -131,18 +115,6 @@ public final class UtcInstantJson {
 	public static final class DateTimeDeserializer extends InstantDeserializer {
 		public DateTimeDeserializer() {
 			super(DATE_TIME);
-		}
-	}
-
-	public static final class IsoSerializer extends InstantSerializer {
-		public IsoSerializer() {
-			super(ISO_PRINTER);
-		}
-	}
-
-	public static final class IsoDeserializer extends InstantDeserializer {
-		public IsoDeserializer() {
-			super(ISO_PARSER);
 		}
 	}
 }

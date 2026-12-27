@@ -65,14 +65,6 @@ class ApiExceptionHandlerTest {
 		Assertions.assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 	}
 
-	@DisplayName("Should throw SendingMailFailureException")
-	@Test
-	void SendingMailFailureExceptionTest() {
-
-		ResponseEntity<ApiErrorResponse>  response = apiExceptionHandler.handleApiException(new SendingMailFailureException());
-		Assertions.assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
-	}
-
 	@DisplayName("Should throw NoSuchElementException")
 	@Test
 	void NoSuchElementExceptionTest() {
