@@ -14,7 +14,8 @@ spec:
     spec:
       containers:
         - name: myapp
-          image: gmalewicz/golf-app
+          # replaced with the released version by .github/workflows/golf-ci.yml
+          image: <IMAGE>
           envFrom:
             - configMapRef:
                 name: golf-app-configmap
