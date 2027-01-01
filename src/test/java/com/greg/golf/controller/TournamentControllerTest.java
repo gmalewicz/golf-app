@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -443,9 +444,9 @@ class TournamentControllerTest {
 
 	@DisplayName("Should accept PUT requests from the allowed origin")
 	@Test
-	void putFromAllowedOriginTest() throws Exception {
+	void putFromAllowedOriginTest(@Value("${cors.allowedOrigins}") String allowedOrigin) throws Exception {
 
-		mockMvc.perform(put("/rest/Tournament/Teams/1").header("Origin", "https://dgng.pl")
+		mockMvc.perform(put("/rest/Tournament/Teams/1").header("Origin", "https://" + allowedOrigin)
 				.contentType("application/json").content("[]")).andExpect(status().isOk());
 	}
 
