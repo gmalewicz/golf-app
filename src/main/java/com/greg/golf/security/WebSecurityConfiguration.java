@@ -139,7 +139,7 @@ public class WebSecurityConfiguration implements WebMvcConfigurer {
 						  "https://" + this.getAllowedOrigins(),
 						  "http://www." + this.getAllowedOrigins(),
 						  "https://www." + this.getAllowedOrigins());
-			cr.allowedMethods("GET", "POST", "PATCH", "DELETE");
+			cr.allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE");
     }
    
 }

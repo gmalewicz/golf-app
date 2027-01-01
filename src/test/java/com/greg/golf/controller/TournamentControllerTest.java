@@ -441,6 +441,14 @@ class TournamentControllerTest {
 				&& teams.getFirst().getPlayers().getFirst().getPlayerId() == 1L));
 	}
 
+	@DisplayName("Should accept PUT requests from the allowed origin")
+	@Test
+	void putFromAllowedOriginTest() throws Exception {
+
+		mockMvc.perform(put("/rest/Tournament/Teams/1").header("Origin", "https://dgng.pl")
+				.contentType("application/json").content("[]")).andExpect(status().isOk());
+	}
+
 	@DisplayName("Should reject saving teams with null players")
 	@Test
 	void saveTeamsWithNullPlayersTest() throws Exception {
