@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -439,6 +440,14 @@ class TournamentControllerTest {
 		verify(tournamentTeamService).saveTeams(eq(1L), argThat(teams -> teams.size() == 1
 				&& teams.getFirst().getTeamNumber() == 1
 				&& teams.getFirst().getPlayers().getFirst().getPlayerId() == 1L));
+	}
+
+	@DisplayName("Should accept PUT requests from the allowed origin")
+	@Test
+	void putFromAllowedOriginTest(@Value("${cors.allowedOrigins}") String allowedOrigin) throws Exception {
+
+		mockMvc.perform(put("/rest/Tournament/Teams/1").header("Origin", "https://" + allowedOrigin)
+				.contentType("application/json").content("[]")).andExpect(status().isOk());
 	}
 
 	@DisplayName("Should reject saving teams with null players")
